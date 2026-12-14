@@ -59,12 +59,31 @@
       -webkit-font-smoothing: antialiased;
     }
 
+    /* 모바일 입력 차단 방지 */
+    input, textarea, select {
+      -webkit-user-select: text !important;
+      user-select: text !important;
+      touch-action: manipulation;
+    }
+
+    button {
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
     .app-shell {
       height: 100dvh;
       display: flex;
       flex-direction: column;
       padding-top: var(--safe-top);
       background-color: #F6F7F9;
+    }
+
+    /* 지도 레이어가 헤더·하단바·모달을 덮지 않도록 격리 */
+    #viewMap {
+      isolation: isolate;
+      z-index: 10;
     }
 
     .bottom-nav {
@@ -162,13 +181,12 @@
     }
   </style>
 </head>
-<body class="select-none">
+<body>
 
   <!-- ==================== 1. 미니멀 로그인 화면 ==================== -->
   <div id="loginScreen" class="fixed inset-0 z-50 bg-white flex flex-col justify-center px-6"
        style="padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);">
     <div class="w-full max-w-sm mx-auto space-y-8">
-      <!-- 일본 국기 & 브랜드 타이틀 -->
       <div class="flex flex-col items-center">
         <div class="mb-4 rounded-2xl shadow-md border border-[#EAECEF] overflow-hidden bg-white">
           <svg width="72" height="48" viewBox="0 0 72 48" fill="none" xmlns="http://www.w3.org/2000/svg" class="block">
@@ -179,7 +197,6 @@
         <h1 class="text-2xl font-extrabold tracking-[0.22em] text-[#111111]">JAPAN</h1>
       </div>
 
-      <!-- 로그인 폼 (빠른 계정 선택 완전히 제거됨) -->
       <form id="loginForm" class="space-y-3.5">
         <div>
           <input type="text" id="loginName" required autocomplete="off" placeholder="이름"
@@ -207,25 +224,24 @@
   <div id="mainApp" class="hidden app-shell">
 
     <!-- 상단 헤더 -->
-    <header id="appHeader" class="bg-white border-b border-[#EFEFEF] px-4 h-14 flex items-center justify-between shrink-0 z-30">
+    <header id="appHeader" class="bg-white border-b border-[#EFEFEF] px-4 h-14 flex items-center justify-between shrink-0 z-30 relative">
       <div class="flex items-center gap-2 min-w-0">
-        <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+        <span id="syncDot" class="w-2 h-2 rounded-full bg-gray-300 shrink-0" title="동기화 상태"></span>
         <span class="font-extrabold tracking-[0.14em] text-sm text-[#111111]">JAPAN</span>
         <span class="text-gray-300 text-xs">|</span>
         <span id="headerUserName" class="text-sm font-bold text-[#111111] truncate"></span>
       </div>
 
-      <!-- 우측 기능 버튼 -->
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="btnMasterMembers" onclick="openMemberSheet()"
+        <button type="button" id="btnMasterMembers" onclick="openMemberSheet()"
           class="hidden h-9 px-3.5 rounded-full bg-[#F6F7F9] active:bg-gray-200 text-xs font-bold text-[#111111] items-center justify-center">
           인원
         </button>
-        <button id="btnMasterSettings" onclick="openSettingsSheet()"
+        <button type="button" id="btnMasterSettings" onclick="openSettingsSheet()"
           class="hidden h-9 px-3.5 rounded-full bg-[#F6F7F9] active:bg-gray-200 text-xs font-bold text-[#111111] items-center justify-center">
           설정
         </button>
-        <button onclick="logout()"
+        <button type="button" onclick="logout()"
           class="h-9 px-3.5 rounded-full bg-white active:bg-gray-100 border border-[#EAECEF] text-xs font-semibold text-gray-500">
           나가기
         </button>
@@ -233,14 +249,14 @@
     </header>
 
     <!-- 마스터 전용: 대상 선택 드롭다운 바 -->
-    <div id="masterTravelerBar" class="hidden bg-white border-b border-[#EFEFEF] px-4 py-2 shrink-0 z-20">
+    <div id="masterTravelerBar" class="hidden bg-white border-b border-[#EFEFEF] px-4 py-2 shrink-0 z-20 relative">
       <select id="travelerSelect" onchange="onTravelerChange(this.value)"
         class="w-full h-10 px-4 rounded-full bg-[#F6F7F9] border border-transparent text-xs font-bold text-[#111111] outline-none">
       </select>
     </div>
 
     <!-- 일자 필터 바 -->
-    <div id="dayFilterBar" class="bg-white border-b border-[#EFEFEF] px-4 py-2.5 shrink-0 z-20">
+    <div id="dayFilterBar" class="bg-white border-b border-[#EFEFEF] px-4 py-2.5 shrink-0 z-20 relative">
       <div id="dayChipsContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
     </div>
 
@@ -255,18 +271,18 @@
         <div id="mapContainer" class="w-full h-full z-0"></div>
 
         <!-- [잠금 상태] 터치 방지 오버레이 + 하단 중앙 '지도 조작' 버튼 -->
-        <div id="mapLockOverlay" class="absolute inset-0 z-[410] bg-transparent">
-          <button onclick="setMapInteractive(true)"
-            class="absolute bottom-24 left-1/2 -translate-x-1/2 h-11 px-5 rounded-full bg-[#111111] active:bg-[#00A88F] text-white text-xs font-bold shadow-lg flex items-center gap-2 transition">
+        <div id="mapLockOverlay" class="absolute inset-0 z-[500] bg-transparent">
+          <button type="button" onclick="setMapInteractive(true)"
+            class="absolute bottom-6 left-1/2 -translate-x-1/2 h-11 px-5 rounded-full bg-[#111111] active:bg-[#00A88F] text-white text-xs font-bold shadow-lg flex items-center gap-2 transition">
             <i class="fa-solid fa-lock text-[11px] text-[#00A88F]"></i>
             <span>지도 조작</span>
           </button>
         </div>
 
         <!-- [조작 상태] 상단 일자 필터 + 우측 상단 '잠금' 버튼 -->
-        <div id="mapUnlockTopBar" class="hidden absolute top-3 left-3 right-3 z-[420] flex items-center justify-between gap-2 pointer-events-none">
-          <div id="mapFloatingDays" class="flex items-center gap-1 overflow-x-auto no-scrollbar bg-white/95 backdrop-blur-xs p-1.5 rounded-full shadow-md pointer-events-auto max-w-[72%]"></div>
-          <button onclick="setMapInteractive(false)"
+        <div id="mapUnlockTopBar" class="hidden absolute top-3 left-3 right-3 z-[520] flex items-center justify-between gap-2 pointer-events-none">
+          <div id="mapFloatingDays" class="flex items-center gap-1 overflow-x-auto no-scrollbar bg-white/95 p-1.5 rounded-full shadow-md pointer-events-auto max-w-[72%]"></div>
+          <button type="button" onclick="setMapInteractive(false)"
             class="h-10 px-4 rounded-full bg-[#00A88F] active:bg-[#008F7A] text-white text-xs font-bold shadow-md flex items-center gap-1.5 shrink-0 pointer-events-auto">
             <i class="fa-solid fa-lock-open text-[11px]"></i>
             <span>잠금</span>
@@ -274,7 +290,7 @@
         </div>
 
         <!-- [조작 상태] 핀 선택 시 하단 요약 카드 -->
-        <div id="mapPinDetailCard" class="hidden absolute bottom-4 left-4 right-4 z-[425] bg-white rounded-[28px] shadow-xl p-4.5 p-5">
+        <div id="mapPinDetailCard" class="hidden absolute bottom-4 left-4 right-4 z-[540] bg-white rounded-[28px] shadow-xl p-5">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5">
@@ -286,8 +302,8 @@
               <p id="pinCardMemo" class="text-xs text-gray-500 mt-0.5 line-clamp-2"></p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button id="pinCardEditBtn" class="h-9 px-3.5 rounded-full bg-[#111111] text-white text-xs font-bold">수정</button>
-              <button onclick="closeMapPinCard()" class="w-9 h-9 rounded-full bg-[#F6F7F9] text-gray-500 flex items-center justify-center">
+              <button type="button" id="pinCardEditBtn" class="h-9 px-3.5 rounded-full bg-[#111111] text-white text-xs font-bold">수정</button>
+              <button type="button" onclick="closeMapPinCard()" class="w-9 h-9 rounded-full bg-[#F6F7F9] text-gray-500 flex items-center justify-center">
                 <i class="fa-solid fa-xmark text-xs"></i>
               </button>
             </div>
@@ -295,8 +311,8 @@
         </div>
 
         <!-- GPS 내 위치 버튼 (잠금/조작 모두 동작) -->
-        <button id="btnMyGps" onclick="centerToMyGps(event)"
-          class="absolute right-4 bottom-24 z-[430] h-11 px-4 rounded-full bg-white active:bg-gray-100 text-[#111111] shadow-md font-bold text-xs flex items-center gap-1.5">
+        <button type="button" id="btnMyGps" onclick="centerToMyGps(event)"
+          class="absolute right-4 bottom-6 z-[530] h-11 px-4 rounded-full bg-white active:bg-gray-100 text-[#111111] shadow-md font-bold text-xs flex items-center gap-1.5">
           <i class="fa-solid fa-location-crosshairs text-blue-600"></i>
           <span>내 위치</span>
         </button>
@@ -304,20 +320,20 @@
     </div>
 
     <!-- 하단 네비게이션 바 -->
-    <nav id="bottomNavBar" class="bottom-nav bg-white border-t border-[#EFEFEF] px-4 pt-2.5 grid grid-cols-3 gap-2.5 shrink-0 z-40">
-      <button id="navTabItinerary" onclick="switchMainTab('itinerary')"
+    <nav id="bottomNavBar" class="bottom-nav bg-white border-t border-[#EFEFEF] px-4 pt-2.5 grid grid-cols-3 gap-2.5 shrink-0 z-40 relative">
+      <button type="button" id="navTabItinerary" onclick="switchMainTab('itinerary')"
         class="h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-[#F6F7F9] text-[#111111] font-bold transition">
         <i class="fa-solid fa-bars text-sm"></i>
         <span class="text-[11px]">일정</span>
       </button>
 
-      <button onclick="openAddPlaceSheet()"
+      <button type="button" onclick="openAddPlaceSheet()"
         class="h-12 rounded-full bg-[#00A88F] active:bg-[#008F7A] text-white font-bold shadow-sm flex flex-col items-center justify-center gap-0.5 transition">
         <i class="fa-solid fa-plus text-sm"></i>
         <span class="text-[11px]">추가</span>
       </button>
 
-      <button id="navTabMap" onclick="switchMainTab('map')"
+      <button type="button" id="navTabMap" onclick="switchMainTab('map')"
         class="h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-white text-gray-400 font-semibold transition">
         <i class="fa-solid fa-map text-sm"></i>
         <span class="text-[11px]">지도</span>
@@ -342,7 +358,7 @@
 
         <!-- 장소 검색 -->
         <div class="relative">
-          <input type="text" id="placeSearchInput" autocomplete="off" placeholder="장소 검색"
+          <input type="text" id="placeSearchInput" autocomplete="off" placeholder="일본 장소·역 이름 검색"
             class="w-full h-12 px-4 rounded-full bg-[#F6F7F9] border border-transparent focus:bg-white focus:border-[#00A88F] outline-none text-sm font-medium" />
           <div id="placeSearchDropdown"
             class="hidden mt-2 bg-white rounded-3xl border border-[#EFEFEF] shadow-lg max-h-44 overflow-y-auto divide-y divide-[#EFEFEF]">
@@ -465,13 +481,19 @@
 
       <div class="sheet-body p-6 overflow-y-auto space-y-4">
         <div class="space-y-2.5">
-          <span class="block text-xs font-bold text-gray-500 px-1">Google Maps API Key</span>
-          <input type="text" id="settingsApiKeyInput" placeholder="AIzaSy..."
-            class="w-full h-12 px-4 rounded-full bg-[#F6F7F9] border border-transparent text-xs font-mono outline-none" />
-          <div class="flex gap-2">
-            <button onclick="saveGlobalApiKey()" class="flex-1 h-11 rounded-full bg-[#111111] text-white text-xs font-bold shadow-sm">저장</button>
-            <button onclick="clearGlobalApiKey()" class="h-11 px-5 rounded-full bg-[#F6F7F9] text-gray-600 text-xs font-bold">초기화</button>
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-bold text-gray-500">Google Maps API Key</span>
+            <span id="settingsSyncStatus" class="text-[11px] font-bold text-gray-400"></span>
           </div>
+          <input type="text" id="settingsApiKeyInput" placeholder="AIzaSy..."
+            class="w-full h-12 px-4 rounded-full bg-[#F6F7F9] border border-transparent focus:bg-white focus:border-[#00A88F] text-xs font-mono outline-none" />
+          <div class="flex gap-2">
+            <button type="button" onclick="saveGlobalApiKey()" class="flex-1 h-11 rounded-full bg-[#111111] active:bg-[#00A88F] text-white text-xs font-bold shadow-sm">저장</button>
+            <button type="button" onclick="clearGlobalApiKey()" class="h-11 px-5 rounded-full bg-[#F6F7F9] text-gray-600 text-xs font-bold">초기화</button>
+          </div>
+          <p class="text-[11px] text-gray-400 px-1 leading-relaxed">
+            마스터가 저장하면 클라우드(Firebase)에 동기화되어 모든 일행 기기에 자동 적용됩니다. 비워두면 무료 기본 지도가 표시됩니다.
+          </p>
         </div>
       </div>
     </div>
@@ -482,43 +504,8 @@
     <div class="bg-white w-full max-w-xs rounded-[30px] shadow-2xl p-6 space-y-5">
       <p id="confirmMessage" class="text-sm font-bold text-[#111111] text-center"></p>
       <div class="grid grid-cols-2 gap-2.5">
-        <button onclick="closeConfirmModal()" class="h-11 rounded-full bg-[#F6F7F9] text-gray-600 text-xs font-bold">취소</button>
-        <button id="confirmOkBtn" class="h-11 rounded-full bg-[#111111] text-white text-xs font-bold">확인</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== 5. 바텀 시트: 마스터 설정 ==================== -->
-  <div id="settingsSheetBackdrop" class="hidden fixed inset-0 z-50 bg-black/40 flex flex-col justify-end">
-    <div class="sheet-anim bg-white w-full max-w-lg mx-auto rounded-t-2xl border-t border-[#E5E7EB] max-h-[85dvh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between shrink-0">
-        <h3 class="text-sm font-extrabold text-[#111111]">설정</h3>
-        <button type="button" onclick="closeSettingsSheet()" class="w-8 h-8 rounded-lg bg-[#F6F7F9] text-gray-500 flex items-center justify-center">
-          <i class="fa-solid fa-xmark text-xs"></i>
-        </button>
-      </div>
-
-      <div class="sheet-body p-5 overflow-y-auto space-y-4">
-        <div class="space-y-2">
-          <span class="block text-xs font-bold text-gray-500">Google Maps API Key</span>
-          <input type="text" id="settingsApiKeyInput" placeholder="AIzaSy..."
-            class="w-full h-11 px-3.5 rounded-xl bg-[#F6F7F9] border border-[#E5E7EB] text-xs font-mono outline-none" />
-          <div class="flex gap-2">
-            <button onclick="saveGlobalApiKey()" class="flex-1 h-11 rounded-xl bg-[#111111] text-white text-xs font-bold">저장</button>
-            <button onclick="clearGlobalApiKey()" class="h-11 px-4 rounded-xl bg-[#F6F7F9] text-gray-600 text-xs font-bold">초기화</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== 6. 확인 모달 ==================== -->
-  <div id="confirmModal" class="hidden fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-6">
-    <div class="bg-white w-full max-w-xs rounded-2xl border border-[#E5E7EB] p-5 space-y-4">
-      <p id="confirmMessage" class="text-sm font-bold text-[#111111] text-center"></p>
-      <div class="grid grid-cols-2 gap-2">
-        <button onclick="closeConfirmModal()" class="h-11 rounded-xl bg-[#F6F7F9] text-gray-600 text-xs font-bold">취소</button>
-        <button id="confirmOkBtn" class="h-11 rounded-xl bg-[#111111] text-white text-xs font-bold">확인</button>
+        <button type="button" onclick="closeConfirmModal()" class="h-11 rounded-full bg-[#F6F7F9] text-gray-600 text-xs font-bold">취소</button>
+        <button type="button" id="confirmOkBtn" class="h-11 rounded-full bg-[#111111] text-white text-xs font-bold">확인</button>
       </div>
     </div>
   </div>
@@ -536,11 +523,11 @@
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
-    // [설정 영역] GitHub Pages 배포 시 본인의 Firebase 설정값을 아래에 입력합니다.
+    // [설정 영역] Firebase 설정값 적용 완료
     // =========================================================================
     const DEFAULT_GOOGLE_MAPS_API_KEY = "";
 
-const FALLBACK_FIREBASE_CONFIG = {
+    const FALLBACK_FIREBASE_CONFIG = {
       apiKey: "AIzaSyDCoZ8Re3_2KUfqvrD6Vt7TDMy-s5YK9o8",
       authDomain: "japan-trip-55de9.firebaseapp.com",
       projectId: "japan-trip-55de9",
@@ -549,18 +536,17 @@ const FALLBACK_FIREBASE_CONFIG = {
       appId: "1:662939468126:web:811fffa03fe569e1244fcf"
     };
 
-    const LOCAL_CACHE_KEY = "jp_minimal_planner_v3";
-    const SESSION_USER_KEY = "jp_minimal_session_v3";
+    const LOCAL_CACHE_KEY = "jp_minimal_planner_v4";
+    const SESSION_USER_KEY = "jp_minimal_session_v4";
 
-    // 일자별 구분 색상
     const DAY_COLORS = [
-      "#00A88F", // Day 1: Teal Mint
-      "#2563EB", // Day 2: Blue
-      "#F59E0B", // Day 3: Amber
-      "#E11D48", // Day 4: Rose
-      "#7C3AED", // Day 5: Violet
-      "#0891B2", // Day 6: Cyan
-      "#EA580C", // Day 7: Orange
+      "#00A88F", // Day 1
+      "#2563EB", // Day 2
+      "#F59E0B", // Day 3
+      "#E11D48", // Day 4
+      "#7C3AED", // Day 5
+      "#0891B2", // Day 6
+      "#EA580C", // Day 7
     ];
     const getDayColor = (day) => DAY_COLORS[(day - 1) % DAY_COLORS.length];
 
@@ -571,7 +557,6 @@ const FALLBACK_FIREBASE_CONFIG = {
       walk:   { label: "도보",   icon: "🚶" },
     };
 
-    // 초기 시드 데이터 (마스터: 김충현 / 1234)
     function getSeedData() {
       return {
         googleMapsApiKey: DEFAULT_GOOGLE_MAPS_API_KEY,
@@ -612,6 +597,7 @@ const FALLBACK_FIREBASE_CONFIG = {
     // 지도 상태
     let mapMode = "leaflet";
     let activeGoogleKey = "";
+    let googleScriptLoading = false;
     let leafletMap = null;
     let leafletLayers = [];
     let googleMap = null;
@@ -626,6 +612,10 @@ const FALLBACK_FIREBASE_CONFIG = {
     let gpsWatchId = null;
     let leafletGpsMarker = null;
     let googleGpsMarker = null;
+
+    // 검색 상태
+    let searchTimer = null;
+    let lastSearchResults = [];
 
     // =========================================================================
     // [1] Firebase Firestore 실시간 동기화
@@ -682,11 +672,7 @@ const FALLBACK_FIREBASE_CONFIG = {
               appData = remote;
               saveLocalCache(appData);
 
-              const newKey = (appData.googleMapsApiKey || DEFAULT_GOOGLE_MAPS_API_KEY || "").trim();
-              if (newKey && newKey !== activeGoogleKey && loggedInUser) {
-                activeGoogleKey = newKey;
-                initMapEngine();
-              }
+              const remoteKey = (appData.googleMapsApiKey || DEFAULT_GOOGLE_MAPS_API_KEY || "").trim();
 
               if (!loggedInUser) {
                 tryRestoreSession();
@@ -701,16 +687,24 @@ const FALLBACK_FIREBASE_CONFIG = {
                   activeTravelerId = loggedInUser.id;
                 }
                 renderAllUI();
-                renderMapRoutes(false);
+
+                // 클라우드 API 키 변경 감지 시 자동 전환
+                if (remoteKey !== activeGoogleKey) {
+                  initMapEngine(true);
+                } else {
+                  renderMapRoutes(false);
+                }
               }
             }
           },
-          () => {
+          (err) => {
+            console.warn("Firestore snapshot error:", err);
             setSyncDot("offline");
             tryRestoreSession();
           }
         );
       } catch (e) {
+        console.warn("Firebase init error:", e);
         setSyncDot("offline");
         tryRestoreSession();
       }
@@ -723,10 +717,14 @@ const FALLBACK_FIREBASE_CONFIG = {
           setSyncDot("syncing");
           await setDoc(sharedDocRef, appData);
           setSyncDot("online");
+          return true;
         } catch (e) {
+          console.warn("Firestore write error:", e);
           setSyncDot("offline");
+          return false;
         }
       }
+      return false;
     }
 
     function setSyncDot(status) {
@@ -735,6 +733,11 @@ const FALLBACK_FIREBASE_CONFIG = {
       dot.className = `w-2 h-2 rounded-full shrink-0 ${
         status === "online" ? "bg-[#00A88F]" : status === "syncing" ? "bg-amber-400" : "bg-gray-300"
       }`;
+      const statusLabel = document.getElementById("settingsSyncStatus");
+      if (statusLabel) {
+        statusLabel.textContent = status === "online" ? "클라우드 연결됨" : status === "syncing" ? "저장 중..." : "오프라인(로컬)";
+        statusLabel.className = `text-[11px] font-bold ${status === "online" ? "text-[#00A88F]" : "text-gray-400"}`;
+      }
     }
 
     function saveLocalCache(data) {
@@ -753,214 +756,762 @@ const FALLBACK_FIREBASE_CONFIG = {
     }
 
     // =========================================================================
-    // [2] 인증 (로그인 / 로그아웃)
+    // [2] 인증 및 세션
     // =========================================================================
-    document.getElementById("loginForm").addEventListener("submit", function (e) {
-      e.preventDefault();
-      const name = document.getElementById("loginName").value.trim();
-      const password = document.getElementById("loginPassword").value.trim();
-
-      const user = appData.users.find((u) => u.name === name && u.password === password);
-      if (!user) {
-        document.getElementById("loginError").classList.remove("hidden");
-        return;
-      }
-
-      document.getElementById("loginError").classList.add("hidden");
-      try { localStorage.setItem(SESSION_USER_KEY, JSON.stringify({ name, password })); } catch (e) {}
-      enterApp(user);
-    });
-
     function tryRestoreSession() {
       if (loggedInUser) return;
       try {
-        const raw = localStorage.getItem(SESSION_USER_KEY);
-        if (raw) {
-          const { name, password } = JSON.parse(raw);
-          const user = appData.users.find((u) => u.name === name && u.password === password);
-          if (user) enterApp(user);
-        }
+        const savedId = localStorage.getItem(SESSION_USER_KEY);
+        if (!savedId) return;
+        const found = appData.users.find((u) => u.id === savedId);
+        if (found) enterApp(found);
       } catch (e) {}
     }
+
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("loginName").value.trim();
+      const pw = document.getElementById("loginPassword").value.trim();
+      const errEl = document.getElementById("loginError");
+
+      const found = appData.users.find((u) => u.name === name && u.password === pw);
+      if (!found) {
+        errEl.classList.remove("hidden");
+        return;
+      }
+      errEl.classList.add("hidden");
+      try { localStorage.setItem(SESSION_USER_KEY, found.id); } catch (ex) {}
+      enterApp(found);
+    });
 
     function enterApp(user) {
       loggedInUser = user;
       activeTravelerId = user.id;
+      selectedDayFilter = "all";
 
       document.getElementById("loginScreen").classList.add("hidden");
       document.getElementById("mainApp").classList.remove("hidden");
-
-      const isMaster = user.role === "master";
-      document.getElementById("headerUserName").textContent = user.name;
-      document.getElementById("btnMasterMembers").classList.toggle("hidden", !isMaster);
-      document.getElementById("btnMasterMembers").classList.toggle("flex", isMaster);
-      document.getElementById("btnMasterSettings").classList.toggle("hidden", !isMaster);
-      document.getElementById("btnMasterSettings").classList.toggle("flex", isMaster);
-      document.getElementById("masterTravelerBar").classList.toggle("hidden", !isMaster);
-
-      activeGoogleKey = (appData.googleMapsApiKey || DEFAULT_GOOGLE_MAPS_API_KEY || "").trim();
+      document.getElementById("loginPassword").value = "";
 
       renderAllUI();
-      initMapEngine();
-      startGpsTracking();
+      switchMainTab("itinerary");
+      initMapEngine(false);
     }
 
-    window.logout = function () {
+    function logout() {
       loggedInUser = null;
       activeTravelerId = null;
       try { localStorage.removeItem(SESSION_USER_KEY); } catch (e) {}
+      if (gpsWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+        gpsWatchId = null;
+      }
       document.getElementById("mainApp").classList.add("hidden");
       document.getElementById("loginScreen").classList.remove("hidden");
-      document.getElementById("loginName").value = "";
-      document.getElementById("loginPassword").value = "";
-      setMapInteractive(false);
-    };
+    }
 
     // =========================================================================
-    // [3] 탭 전환 & 지도 잠금/조작 모드
+    // [3] 메인 UI 렌더링
     // =========================================================================
-    window.switchMainTab = function (tab) {
+    function renderAllUI() {
+      if (!loggedInUser) return;
+      const isMaster = loggedInUser.role === "master";
+
+      document.getElementById("headerUserName").textContent = loggedInUser.name;
+
+      const btnMembers = document.getElementById("btnMasterMembers");
+      const btnSettings = document.getElementById("btnMasterSettings");
+      const travelerBar = document.getElementById("masterTravelerBar");
+
+      if (isMaster) {
+        btnMembers.classList.remove("hidden");
+        btnMembers.classList.add("flex");
+        btnSettings.classList.remove("hidden");
+        btnSettings.classList.add("flex");
+        travelerBar.classList.remove("hidden");
+        renderTravelerSelect();
+      } else {
+        btnMembers.classList.add("hidden");
+        btnMembers.classList.remove("flex");
+        btnSettings.classList.add("hidden");
+        btnSettings.classList.remove("flex");
+        travelerBar.classList.add("hidden");
+      }
+
+      renderDayChips();
+      renderItineraryList();
+    }
+
+    function renderTravelerSelect() {
+      const sel = document.getElementById("travelerSelect");
+      sel.innerHTML = appData.users
+        .map((u) => {
+          const badge = u.role === "master" ? " (마스터)" : "";
+          const selected = u.id === activeTravelerId ? "selected" : "";
+          return `<option value="${u.id}" ${selected}>${escapeHtml(u.name)}${badge} — 일정 ${(u.items || []).length}개</option>`;
+        })
+        .join("");
+    }
+
+    function onTravelerChange(userId) {
+      activeTravelerId = userId;
+      selectedDayFilter = "all";
+      closeMapPinCard();
+      renderDayChips();
+      renderItineraryList();
+      renderMapRoutes(true);
+    }
+
+    function getUniqueDays(items) {
+      const set = new Set((items || []).map((i) => Number(i.day) || 1));
+      return Array.from(set).sort((a, b) => a - b);
+    }
+
+    function renderDayChips() {
+      const traveler = getActiveTraveler();
+      const days = getUniqueDays(traveler?.items || []);
+      if (selectedDayFilter !== "all" && !days.includes(Number(selectedDayFilter))) {
+        selectedDayFilter = "all";
+      }
+
+      const buildChipsHtml = (compact = false) => {
+        const pad = compact ? "h-8 px-3 text-[11px]" : "h-8 px-3.5 text-xs";
+        let html = `<button type="button" onclick="selectDayFilter('all')"
+          class="${pad} rounded-full font-bold shrink-0 transition ${
+            selectedDayFilter === "all"
+              ? "bg-[#111111] text-white"
+              : "bg-[#F6F7F9] text-gray-500"
+          }">전체</button>`;
+
+        days.forEach((d) => {
+          const active = String(selectedDayFilter) === String(d);
+          const color = getDayColor(d);
+          html += `<button type="button" onclick="selectDayFilter('${d}')"
+            style="${active ? `background-color:${color};color:#FFFFFF;` : ""}"
+            class="${pad} rounded-full font-bold shrink-0 transition flex items-center gap-1.5 ${
+              active ? "shadow-xs" : "bg-[#F6F7F9] text-gray-600"
+            }">
+            <span class="w-2 h-2 rounded-full" style="background-color:${active ? "#FFFFFF" : color}"></span>
+            <span>Day ${d}</span>
+          </button>`;
+        });
+        return html;
+      };
+
+      document.getElementById("dayChipsContainer").innerHTML = buildChipsHtml(false);
+      document.getElementById("mapFloatingDays").innerHTML = buildChipsHtml(true);
+    }
+
+    function selectDayFilter(day) {
+      selectedDayFilter = day;
+      closeMapPinCard();
+      renderDayChips();
+      renderItineraryList();
+      renderMapRoutes(true);
+    }
+
+    function getFilteredSortedItems() {
+      const traveler = getActiveTraveler();
+      const items = [...(traveler?.items || [])];
+      const filtered = selectedDayFilter === "all"
+        ? items
+        : items.filter((i) => String(i.day) === String(selectedDayFilter));
+
+      return filtered.sort((a, b) => {
+        if (Number(a.day) !== Number(b.day)) return Number(a.day) - Number(b.day);
+        return (a.time || "00:00").localeCompare(b.time || "00:00");
+      });
+    }
+
+    function renderItineraryList() {
+      const container = document.getElementById("viewItinerary");
+      const items = getFilteredSortedItems();
+
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-[28px] p-10 text-center space-y-3 mt-4 shadow-xs">
+            <div class="w-12 h-12 rounded-full bg-[#F6F7F9] text-gray-400 flex items-center justify-center mx-auto">
+              <i class="fa-solid fa-map-pin text-lg"></i>
+            </div>
+            <p class="text-sm font-bold text-[#111111]">등록된 일정이 없습니다</p>
+            <p class="text-xs text-gray-400">아래 추가 버튼을 눌러 장소를 등록하세요</p>
+          </div>`;
+        return;
+      }
+
+      const groups = {};
+      items.forEach((item) => {
+        const d = Number(item.day) || 1;
+        if (!groups[d]) groups[d] = [];
+        groups[d].push(item);
+      });
+
+      const html = Object.keys(groups)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .map((day) => {
+          const color = getDayColor(day);
+          const dayItems = groups[day];
+
+          const cardsHtml = dayItems
+            .map((item, idx) => {
+              const t = TRANSPORT_MODES[item.transport] || TRANSPORT_MODES.subway;
+              const prevItem = idx > 0 ? dayItems[idx - 1] : null;
+              const hasCoord = isValidCoord(item.lat, item.lng);
+
+              return `
+                <div class="bg-white rounded-[24px] p-4 shadow-xs border border-[#EFEFEF] flex items-start gap-3">
+                  <div class="w-7 h-7 rounded-full text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5"
+                       style="background-color:${color}">
+                    ${idx + 1}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-xs font-extrabold text-[#111111]">${escapeHtml(item.time || "")}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-[#F6F7F9] text-[11px] font-semibold text-gray-600">${t.icon} ${t.label}</span>
+                      ${!hasCoord ? `<span class="text-[10px] font-bold text-amber-500">좌표 없음</span>` : ""}
+                    </div>
+                    <h3 class="text-sm font-extrabold text-[#111111] mt-1 truncate">${escapeHtml(item.name)}</h3>
+                    ${item.memo ? `<p class="text-xs text-gray-500 mt-0.5 break-words">${escapeHtml(item.memo)}</p>` : ""}
+                    <div class="flex items-center gap-1.5 mt-3">
+                      <button type="button" onclick="openExternalDirections('${item.id}', '${prevItem ? prevItem.id : ""}')"
+                        class="h-8 px-3 rounded-full bg-[#E6F6F4] active:bg-[#00A88F] active:text-white text-[#008F7A] text-[11px] font-bold flex items-center gap-1 transition">
+                        <i class="fa-solid fa-diamond-turn-right text-[10px]"></i>
+                        <span>길찾기</span>
+                      </button>
+                      <button type="button" onclick="openEditPlaceSheet('${item.id}')"
+                        class="h-8 px-3 rounded-full bg-[#F6F7F9] active:bg-gray-200 text-gray-600 text-[11px] font-bold transition">
+                        수정
+                      </button>
+                    </div>
+                  </div>
+                </div>`;
+            })
+            .join("");
+
+          return `
+            <div class="space-y-2.5">
+              <div class="flex items-center gap-2 px-1">
+                <span class="w-2.5 h-2.5 rounded-full" style="background-color:${color}"></span>
+                <span class="text-xs font-extrabold text-[#111111]">Day ${day}</span>
+                <span class="text-[11px] font-semibold text-gray-400">${dayItems.length}곳</span>
+              </div>
+              <div class="space-y-2.5">${cardsHtml}</div>
+            </div>`;
+        })
+        .join("");
+
+      container.innerHTML = html;
+    }
+
+    function openExternalDirections(itemId, prevItemId) {
+      const traveler = getActiveTraveler();
+      const dest = (traveler?.items || []).find((i) => i.id === itemId);
+      if (!dest) return;
+      const origin = prevItemId ? (traveler?.items || []).find((i) => i.id === prevItemId) : null;
+
+      const destParam = isValidCoord(dest.lat, dest.lng)
+        ? `${dest.lat},${dest.lng}`
+        : encodeURIComponent(dest.name);
+
+      let url = `https://www.google.com/maps/dir/?api=1&destination=${destParam}`;
+      if (origin && isValidCoord(origin.lat, origin.lng)) {
+        url += `&origin=${origin.lat},${origin.lng}`;
+      }
+      const modeMap = { subway: "transit", bus: "transit", taxi: "driving", walk: "walking" };
+      url += `&travelmode=${modeMap[dest.transport] || "transit"}`;
+      window.open(url, "_blank");
+    }
+
+    // =========================================================================
+    // [4] 탭 전환 & 지도 잠금/조작 모드
+    // =========================================================================
+    function switchMainTab(tab) {
       currentMainTab = tab;
       const viewItin = document.getElementById("viewItinerary");
       const viewMap = document.getElementById("viewMap");
-      const tabItin = document.getElementById("navTabItinerary");
-      const tabMap = document.getElementById("navTabMap");
+      const navItin = document.getElementById("navTabItinerary");
+      const navMap = document.getElementById("navTabMap");
+      const dayBar = document.getElementById("dayFilterBar");
 
-      if (tab === "map") {
+      if (tab === "itinerary") {
+        setMapInteractive(false);
+        viewItin.classList.remove("hidden");
+        viewMap.classList.add("hidden");
+        dayBar.classList.remove("hidden");
+
+        navItin.className = "h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-[#F6F7F9] text-[#111111] font-bold transition";
+        navMap.className = "h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-white text-gray-400 font-semibold transition";
+      } else {
         viewItin.classList.add("hidden");
         viewMap.classList.remove("hidden");
-
-        tabMap.className = "h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-[#F6F7F9] text-[#111111] font-bold transition";
-        tabItin.className = "h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-white text-gray-400 font-semibold transition";
-
-        setTimeout(() => {
-          if (leafletMap) leafletMap.invalidateSize();
-          if (googleMap) google.maps.event.trigger(googleMap, "resize");
-          fitMapBounds();
-        }, 60);
-      } else {
+        dayBar.classList.remove("hidden");
         setMapInteractive(false);
-        viewMap.classList.add("hidden");
-        viewItin.classList.remove("hidden");
 
-        tabItin.className = "h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-[#F6F7F9] text-[#111111] font-bold transition";
-        tabMap.className = "h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-white text-gray-400 font-semibold transition";
+        navItin.className = "h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-white text-gray-400 font-semibold transition";
+        navMap.className = "h-12 rounded-full flex flex-col items-center justify-center gap-0.5 bg-[#F6F7F9] text-[#111111] font-bold transition";
+
+        // 지도 크기 재계산 후 경로 렌더링
+        setTimeout(() => {
+          if (mapMode === "leaflet" && leafletMap) {
+            leafletMap.invalidateSize();
+          } else if (mapMode === "google" && googleMap && window.google?.maps) {
+            window.google.maps.event.trigger(googleMap, "resize");
+          }
+          renderMapRoutes(true);
+        }, 80);
       }
-    };
+    }
 
-    window.setMapInteractive = function (unlocked) {
+    function setMapInteractive(unlocked) {
       isMapUnlocked = unlocked;
-
       const lockOverlay = document.getElementById("mapLockOverlay");
       const unlockTopBar = document.getElementById("mapUnlockTopBar");
-      const appHeader = document.getElementById("appHeader");
-      const masterBar = document.getElementById("masterTravelerBar");
-      const dayFilterBar = document.getElementById("dayFilterBar");
-      const bottomNavBar = document.getElementById("bottomNavBar");
-      const btnMyGps = document.getElementById("btnMyGps");
+      const dayBar = document.getElementById("dayFilterBar");
 
-      lockOverlay.classList.toggle("hidden", unlocked);
-      unlockTopBar.classList.toggle("hidden", !unlocked);
-      if (!unlocked) closeMapPinCard();
-
-      // 조작 모드일 때는 지도만 화면에 꽉 차도록 상/하단 바 숨김
-      appHeader.classList.toggle("hidden", unlocked);
-      dayFilterBar.classList.toggle("hidden", unlocked);
-      bottomNavBar.classList.toggle("hidden", unlocked);
-      if (loggedInUser && loggedInUser.role === "master") {
-        masterBar.classList.toggle("hidden", unlocked);
+      if (unlocked) {
+        lockOverlay.classList.add("hidden");
+        unlockTopBar.classList.remove("hidden");
+        dayBar.classList.add("hidden");
+      } else {
+        lockOverlay.classList.remove("hidden");
+        unlockTopBar.classList.add("hidden");
+        if (currentMainTab === "map") dayBar.classList.remove("hidden");
+        closeMapPinCard();
       }
 
-      btnMyGps.style.bottom = unlocked ? "24px" : "96px";
-
-      if (mapMode === "google" && googleMap) {
-        googleMap.setOptions({
-          gestureHandling: unlocked ? "greedy" : "none",
-          draggable: unlocked,
-          zoomControl: unlocked,
-          disableDoubleClickZoom: !unlocked,
-        });
-        setTimeout(() => google.maps.event.trigger(googleMap, "resize"), 50);
-      } else if (leafletMap) {
-        if (unlocked) {
-          leafletMap.dragging.enable();
-          leafletMap.touchZoom.enable();
-          leafletMap.doubleClickZoom.enable();
-          leafletMap.scrollWheelZoom.enable();
-        } else {
-          leafletMap.dragging.disable();
-          leafletMap.touchZoom.disable();
-          leafletMap.doubleClickZoom.disable();
-          leafletMap.scrollWheelZoom.disable();
-        }
-        setTimeout(() => leafletMap.invalidateSize(), 50);
+      if (mapMode === "leaflet" && leafletMap) {
+        setTimeout(() => leafletMap.invalidateSize(), 60);
       }
-    };
+    }
 
-    function openMapPinCard(item) {
-      const color = getDayColor(item.day);
-      const tInfo = TRANSPORT_MODES[item.transport] || TRANSPORT_MODES.subway;
+    function showMapPinCard(item) {
+      if (!isMapUnlocked) return;
+      const color = getDayColor(Number(item.day) || 1);
+      const t = TRANSPORT_MODES[item.transport] || TRANSPORT_MODES.subway;
+
       const badge = document.getElementById("pinCardDayBadge");
       badge.textContent = `Day ${item.day}`;
       badge.style.backgroundColor = color;
 
-      document.getElementById("pinCardTime").textContent = item.time;
-      document.getElementById("pinCardTransport").textContent = `${tInfo.icon} ${tInfo.label}`;
-      document.getElementById("pinCardTitle").textContent = item.name;
+      document.getElementById("pinCardTime").textContent = item.time || "";
+      document.getElementById("pinCardTransport").textContent = `${t.icon} ${t.label}`;
+      document.getElementById("pinCardTitle").textContent = item.name || "";
       document.getElementById("pinCardMemo").textContent = item.memo || "";
-      document.getElementById("pinCardEditBtn").onclick = () => {
-        closeMapPinCard();
-        openEditPlaceSheet(item.id);
-      };
+
+      const editBtn = document.getElementById("pinCardEditBtn");
+      editBtn.onclick = () => openEditPlaceSheet(item.id);
+
       document.getElementById("mapPinDetailCard").classList.remove("hidden");
-      document.getElementById("btnMyGps").style.bottom = "128px";
     }
 
-    window.closeMapPinCard = function () {
+    function closeMapPinCard() {
       document.getElementById("mapPinDetailCard").classList.add("hidden");
-      document.getElementById("btnMyGps").style.bottom = isMapUnlocked ? "24px" : "96px";
+    }
+
+    // =========================================================================
+    // [5] 지도 엔진 (Google Maps API 자동 동기화 + Leaflet 무료 지도 폴백)
+    // =========================================================================
+    window.gm_authFailure = function () {
+      showToast("Google 지도 인증 실패 — 무료 기본 지도로 전환합니다");
+      activeGoogleKey = "";
+      mapMode = "leaflet";
+      setupLeafletMap();
+      renderMapRoutes(true);
     };
 
-    // =========================================================================
-    // [4] GPS 실시간 위치
-    // =========================================================================
-    function startGpsTracking() {
-      if (!("geolocation" in navigator)) return;
-      if (gpsWatchId !== null) navigator.geolocation.clearWatch(gpsWatchId);
+    function initMapEngine(forceReload = false) {
+      const targetKey = (appData.googleMapsApiKey || DEFAULT_GOOGLE_MAPS_API_KEY || "").trim();
 
-      gpsWatchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          userGpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          renderGpsMarker();
-        },
-        () => {},
-        { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+      if (targetKey) {
+        if (!forceReload && mapMode === "google" && activeGoogleKey === targetKey && googleMap) {
+          renderMapRoutes(false);
+          return;
+        }
+        activeGoogleKey = targetKey;
+        loadGoogleMapsScript(targetKey);
+      } else {
+        activeGoogleKey = "";
+        mapMode = "leaflet";
+        setupLeafletMap();
+        renderMapRoutes(true);
+      }
+    }
+
+    function loadGoogleMapsScript(apiKey) {
+      if (window.google && window.google.maps && mapMode === "google" && googleMap) {
+        setupGoogleMap();
+        return;
+      }
+
+      if (googleScriptLoading) return;
+      googleScriptLoading = true;
+
+      // 기존 구글 스크립트 제거
+      const oldScript = document.getElementById("google-maps-sdk");
+      if (oldScript) oldScript.remove();
+      if (window.google && window.google.maps) {
+        try { delete window.google.maps; } catch (e) {}
+      }
+
+      window.__onGoogleMapsReady = () => {
+        googleScriptLoading = false;
+        mapMode = "google";
+        setupGoogleMap();
+        renderMapRoutes(true);
+        if (userGpsCoords) updateGpsMarkerOnMap(false);
+      };
+
+      const script = document.createElement("script");
+      script.id = "google-maps-sdk";
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=ko&callback=__onGoogleMapsReady`;
+      script.async = true;
+      script.defer = true;
+      script.onerror = () => {
+        googleScriptLoading = false;
+        showToast("구글 지도 로드 실패 — 무료 지도로 표시합니다");
+        mapMode = "leaflet";
+        setupLeafletMap();
+        renderMapRoutes(true);
+      };
+      document.head.appendChild(script);
+    }
+
+    function destroyMaps() {
+      if (leafletMap) {
+        leafletMap.remove();
+        leafletMap = null;
+        leafletLayers = [];
+        leafletGpsMarker = null;
+      }
+      googleMap = null;
+      googleOverlays = [];
+      googleGpsMarker = null;
+      const container = document.getElementById("mapContainer");
+      if (container) container.innerHTML = "";
+    }
+
+    function setupLeafletMap() {
+      if (leafletMap) return;
+      destroyMaps();
+      const container = document.getElementById("mapContainer");
+      leafletMap = L.map(container, {
+        zoomControl: false,
+        attributionControl: false,
+      }).setView([35.6895, 139.6917], 12);
+
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+        maxZoom: 19,
+        subdomains: "abcd",
+      }).addTo(leafletMap);
+    }
+
+    function setupGoogleMap() {
+      destroyMaps();
+      const container = document.getElementById("mapContainer");
+      googleMap = new window.google.maps.Map(container, {
+        center: { lat: 35.6895, lng: 139.6917 },
+        zoom: 12,
+        disableDefaultUI: true,
+        gestureHandling: "greedy",
+        clickableIcons: false,
+      });
+
+      googleDirectionsService = new window.google.maps.DirectionsService();
+      if (window.google.maps.places) {
+        googleAutocompleteService = new window.google.maps.places.AutocompleteService();
+        googlePlacesService = new window.google.maps.places.PlacesService(googleMap);
+      }
+    }
+
+    function clearMapOverlays() {
+      if (mapMode === "leaflet" && leafletMap) {
+        leafletLayers.forEach((layer) => leafletMap.removeLayer(layer));
+        leafletLayers = [];
+      } else if (mapMode === "google") {
+        googleOverlays.forEach((ov) => {
+          if (ov && typeof ov.setMap === "function") ov.setMap(null);
+        });
+        googleOverlays = [];
+      }
+    }
+
+    function renderMapRoutes(fitBounds = true) {
+      if (mapMode === "leaflet" && !leafletMap) setupLeafletMap();
+      if (mapMode === "google" && !googleMap) return;
+
+      clearMapOverlays();
+
+      const items = getFilteredSortedItems().filter((i) => isValidCoord(i.lat, i.lng));
+      if (items.length === 0) return;
+
+      const groups = {};
+      items.forEach((item) => {
+        const d = Number(item.day) || 1;
+        if (!groups[d]) groups[d] = [];
+        groups[d].push(item);
+      });
+
+      if (mapMode === "leaflet") {
+        renderLeafletData(groups, items, fitBounds);
+      } else {
+        renderGoogleData(groups, items, fitBounds);
+      }
+    }
+
+    function renderLeafletData(groups, allItems, fitBounds) {
+      const bounds = [];
+
+      Object.keys(groups)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .forEach((day) => {
+          const color = getDayColor(day);
+          const dayItems = groups[day];
+
+          dayItems.forEach((item, idx) => {
+            const lat = Number(item.lat);
+            const lng = Number(item.lng);
+            bounds.push([lat, lng]);
+
+            const icon = L.divIcon({
+              className: "custom-pin-wrap",
+              html: `<div class="pin-badge" style="background-color:${color}">${idx + 1}</div>`,
+              iconSize: [30, 30],
+              iconAnchor: [15, 15],
+            });
+
+            const marker = L.marker([lat, lng], { icon }).addTo(leafletMap);
+            marker.on("click", () => showMapPinCard(item));
+            leafletLayers.push(marker);
+
+            if (idx > 0) {
+              const prev = dayItems[idx - 1];
+              drawLeafletSegment(prev, item, color);
+            }
+          });
+        });
+
+      if (fitBounds && bounds.length > 0) {
+        if (bounds.length === 1) {
+          leafletMap.setView(bounds[0], 14);
+        } else {
+          leafletMap.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+        }
+      }
+    }
+
+    async function drawLeafletSegment(fromItem, toItem, color) {
+      const a = [Number(fromItem.lat), Number(fromItem.lng)];
+      const b = [Number(toItem.lat), Number(toItem.lng)];
+      const t = TRANSPORT_MODES[toItem.transport] || TRANSPORT_MODES.subway;
+
+      // 중간 이동수단 아이콘
+      const midLat = (a[0] + b[0]) / 2;
+      const midLng = (a[1] + b[1]) / 2;
+      const midIcon = L.divIcon({
+        className: "custom-pin-wrap",
+        html: `<div class="route-mode-dot">${t.icon}</div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      });
+      const midMarker = L.marker([midLat, midLng], { icon: midIcon, interactive: false }).addTo(leafletMap);
+      leafletLayers.push(midMarker);
+
+      // 지하철/버스는 깔끔한 점선, 도보/택시는 OSRM 도로 경로 시도
+      if (toItem.transport === "subway" || toItem.transport === "bus") {
+        const line = L.polyline([a, b], { color, weight: 3.5, opacity: 0.85, dashArray: "6 6" }).addTo(leafletMap);
+        leafletLayers.push(line);
+        return;
+      }
+
+      const profile = toItem.transport === "walk" ? "foot" : "driving";
+      const cacheKey = `${profile}_${a[0]},${a[1]}_${b[0]},${b[1]}`;
+
+      try {
+        let coords = osrmCache[cacheKey];
+        if (!coords) {
+          const url = `https://router.project-osrm.org/route/v1/${profile}/${a[1]},${a[0]};${b[1]},${b[0]}?overview=full&geometries=geojson`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (data?.routes?.[0]?.geometry?.coordinates) {
+            coords = data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+            osrmCache[cacheKey] = coords;
+          }
+        }
+        if (coords && leafletMap) {
+          const line = L.polyline(coords, { color, weight: 4, opacity: 0.85 }).addTo(leafletMap);
+          leafletLayers.push(line);
+          return;
+        }
+      } catch (e) {}
+
+      if (leafletMap) {
+        const fallback = L.polyline([a, b], { color, weight: 3.5, opacity: 0.8, dashArray: "4 6" }).addTo(leafletMap);
+        leafletLayers.push(fallback);
+      }
+    }
+
+    function renderGoogleData(groups, allItems, fitBounds) {
+      const bounds = new window.google.maps.LatLngBounds();
+
+      Object.keys(groups)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .forEach((day) => {
+          const color = getDayColor(day);
+          const dayItems = groups[day];
+
+          dayItems.forEach((item, idx) => {
+            const pos = { lat: Number(item.lat), lng: Number(item.lng) };
+            bounds.extend(pos);
+
+            const marker = new window.google.maps.Marker({
+              position: pos,
+              map: googleMap,
+              label: {
+                text: String(idx + 1),
+                color: "#FFFFFF",
+                fontWeight: "800",
+                fontSize: "12px",
+              },
+              icon: {
+                path: window.google.maps.SymbolPath.CIRCLE,
+                scale: 14,
+                fillColor: color,
+                fillOpacity: 1,
+                strokeColor: "#FFFFFF",
+                strokeWeight: 2.5,
+              },
+            });
+
+            marker.addListener("click", () => showMapPinCard(item));
+            googleOverlays.push(marker);
+
+            if (idx > 0) {
+              drawGoogleSegment(dayItems[idx - 1], item, color);
+            }
+          });
+        });
+
+      if (fitBounds && allItems.length > 0) {
+        if (allItems.length === 1) {
+          googleMap.setCenter({ lat: Number(allItems[0].lat), lng: Number(allItems[0].lng) });
+          googleMap.setZoom(14);
+        } else {
+          googleMap.fitBounds(bounds, 55);
+        }
+      }
+    }
+
+    function drawGoogleSegment(fromItem, toItem, color) {
+      const origin = { lat: Number(fromItem.lat), lng: Number(fromItem.lng) };
+      const destination = { lat: Number(toItem.lat), lng: Number(toItem.lng) };
+      const modeMap = {
+        subway: window.google.maps.TravelMode.TRANSIT,
+        bus: window.google.maps.TravelMode.TRANSIT,
+        taxi: window.google.maps.TravelMode.DRIVING,
+        walk: window.google.maps.TravelMode.WALKING,
+      };
+      const travelMode = modeMap[toItem.transport] || window.google.maps.TravelMode.TRANSIT;
+
+      if (!googleDirectionsService) {
+        drawGoogleFallbackLine(origin, destination, color);
+        return;
+      }
+
+      googleDirectionsService.route(
+        { origin, destination, travelMode },
+        (result, status) => {
+          if (status === "OK" && result?.routes?.[0]?.overview_path && googleMap) {
+            const poly = new window.google.maps.Polyline({
+              path: result.routes[0].overview_path,
+              strokeColor: color,
+              strokeOpacity: 0.88,
+              strokeWeight: 4,
+              map: googleMap,
+            });
+            googleOverlays.push(poly);
+          } else {
+            drawGoogleFallbackLine(origin, destination, color);
+          }
+        }
       );
     }
 
-    function renderGpsMarker() {
+    function drawGoogleFallbackLine(origin, destination, color) {
+      if (!googleMap) return;
+      const line = new window.google.maps.Polyline({
+        path: [origin, destination],
+        strokeColor: color,
+        strokeOpacity: 0,
+        icons: [
+          {
+            icon: { path: "M 0,-1 0,1", strokeOpacity: 0.85, scale: 3 },
+            offset: "0",
+            repeat: "14px",
+          },
+        ],
+        map: googleMap,
+      });
+      googleOverlays.push(line);
+    }
+
+    // =========================================================================
+    // [6] 모바일 GPS 현재 위치 (터치 시 직접 권한 요청 팝업 호출)
+    // =========================================================================
+    function centerToMyGps(event) {
+      if (event) event.stopPropagation();
+
+      if (!navigator.geolocation) {
+        showToast("이 브라우저에서는 위치 기능을 지원하지 않습니다");
+        return;
+      }
+
+      if (location.protocol !== "https:" && location.hostname !== "localhost") {
+        showToast("HTTPS 주소에서만 GPS를 사용할 수 있습니다");
+        return;
+      }
+
+      showToast("현재 위치를 찾는 중...");
+
+      // 사용자 클릭 이벤트 안에서 직접 getCurrentPosition 호출해야 모바일 권한 팝업이 정상 표시됨
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userGpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          updateGpsMarkerOnMap(true);
+          startGpsWatch();
+        },
+        (err) => {
+          if (err.code === 1) {
+            showToast("브라우저 설정에서 위치 권한을 허용해 주세요 (사파리·크롬 권장)");
+          } else if (err.code === 2) {
+            showToast("GPS 신호를 찾을 수 없습니다. 야외나 창가에서 다시 시도하세요");
+          } else {
+            showToast("위치 확인 시간이 초과되었습니다. 다시 눌러주세요");
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+      );
+    }
+
+    function startGpsWatch() {
+      if (gpsWatchId !== null || !navigator.geolocation) return;
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          userGpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          updateGpsMarkerOnMap(false);
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 10000 }
+      );
+    }
+
+    function updateGpsMarkerOnMap(centerView) {
       if (!userGpsCoords) return;
       const { lat, lng } = userGpsCoords;
 
-      if (mapMode === "google" && googleMap) {
-        if (!googleGpsMarker) {
-          googleGpsMarker = new google.maps.Marker({
-            position: { lat, lng },
-            map: googleMap,
-            icon: {
-              path: google.maps.SymbolPath.CIRCLE,
-              scale: 7,
-              fillColor: "#2563EB",
-              fillOpacity: 1,
-              strokeColor: "#FFFFFF",
-              strokeWeight: 2.5,
-            },
-            zIndex: 999,
-          });
-        } else {
-          googleGpsMarker.setPosition({ lat, lng });
-        }
-      } else if (leafletMap) {
+      if (mapMode === "leaflet" && leafletMap) {
         if (!leafletGpsMarker) {
           const icon = L.divIcon({
             className: "custom-pin-wrap",
@@ -972,194 +1523,45 @@ const FALLBACK_FIREBASE_CONFIG = {
         } else {
           leafletGpsMarker.setLatLng([lat, lng]);
         }
-      }
-    }
-
-    window.centerToMyGps = function (e) {
-      if (e) e.stopPropagation();
-      if (userGpsCoords) {
-        panMapTo(userGpsCoords.lat, userGpsCoords.lng, 16);
-        return;
-      }
-      if (!("geolocation" in navigator)) {
-        showToast("GPS 미지원");
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          userGpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          renderGpsMarker();
-          panMapTo(userGpsCoords.lat, userGpsCoords.lng, 16);
-        },
-        () => showToast("위치 권한 필요"),
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    };
-
-    // =========================================================================
-    // [5] UI 렌더링 (일자 필터 & 일정 카드)
-    // =========================================================================
-    function renderAllUI() {
-      const traveler = getActiveTraveler();
-      if (!traveler) return;
-
-      if (loggedInUser && loggedInUser.role === "master") {
-        const select = document.getElementById("travelerSelect");
-        select.innerHTML = "";
-        appData.users.forEach((u) => {
-          const opt = document.createElement("option");
-          opt.value = u.id;
-          opt.textContent = u.name;
-          if (u.id === activeTravelerId) opt.selected = true;
-          select.appendChild(opt);
-        });
-      }
-
-      renderDayChips();
-      renderItineraryList();
-    }
-
-    window.onTravelerChange = function (userId) {
-      activeTravelerId = userId;
-      selectedDayFilter = "all";
-      renderAllUI();
-      renderMapRoutes(true);
-    };
-
-    function getAvailableDays(traveler) {
-      const daysSet = new Set([1, 2, 3]);
-      traveler.items.forEach((i) => daysSet.add(i.day));
-      return Array.from(daysSet).sort((a, b) => a - b);
-    }
-
-    function renderDayChips() {
-      const traveler = getActiveTraveler();
-      const days = getAvailableDays(traveler);
-      const container = document.getElementById("dayChipsContainer");
-      const floatingContainer = document.getElementById("mapFloatingDays");
-      container.innerHTML = "";
-      floatingContainer.innerHTML = "";
-
-      const createChip = (label, value, color = null, compact = false) => {
-        const isSelected = selectedDayFilter === value;
-        const btn = document.createElement("button");
-        btn.className = `${compact ? "h-8 px-3 text-[11px]" : "h-8 px-3.5 text-xs"} rounded-full font-bold shrink-0 flex items-center gap-1.5 transition ${
-          isSelected
-            ? "bg-[#111111] text-white"
-            : "bg-[#F6F7F9] text-gray-600 active:bg-gray-200"
-        }`;
-        if (color) {
-          btn.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${color}"></span>${label}`;
+        if (centerView) leafletMap.setView([lat, lng], 15, { animate: true });
+      } else if (mapMode === "google" && googleMap && window.google?.maps) {
+        if (!googleGpsMarker) {
+          googleGpsMarker = new window.google.maps.Marker({
+            position: { lat, lng },
+            map: googleMap,
+            zIndex: 9999,
+            icon: {
+              path: window.google.maps.SymbolPath.CIRCLE,
+              scale: 8,
+              fillColor: "#2563EB",
+              fillOpacity: 1,
+              strokeColor: "#FFFFFF",
+              strokeWeight: 3,
+            },
+          });
         } else {
-          btn.textContent = label;
+          googleGpsMarker.setPosition({ lat, lng });
         }
-        btn.onclick = () => {
-          selectedDayFilter = value;
-          renderAllUI();
-          renderMapRoutes(true);
-        };
-        return btn;
-      };
-
-      container.appendChild(createChip("전체", "all"));
-      floatingContainer.appendChild(createChip("전체", "all", null, true));
-
-      days.forEach((d) => {
-        const c = getDayColor(d);
-        container.appendChild(createChip(`Day ${d}`, d, c));
-        floatingContainer.appendChild(createChip(`Day ${d}`, d, c, true));
-      });
-    }
-
-    function renderItineraryList() {
-      const traveler = getActiveTraveler();
-      const container = document.getElementById("viewItinerary");
-      container.innerHTML = "";
-
-      const sorted = [...traveler.items].sort((a, b) => {
-        if (a.day !== b.day) return a.day - b.day;
-        return (a.time || "").localeCompare(b.time || "");
-      });
-
-      const filtered = selectedDayFilter === "all"
-        ? sorted
-        : sorted.filter((i) => i.day === selectedDayFilter);
-
-      if (filtered.length === 0) {
-        container.innerHTML = `
-          <div class="bg-white rounded-[28px] shadow-xs py-12 text-center">
-            <p class="text-xs font-bold text-gray-400">일정 없음</p>
-          </div>
-        `;
-        return;
-      }
-
-      filtered.forEach((item) => {
-        const color = getDayColor(item.day);
-        const tInfo = TRANSPORT_MODES[item.transport] || TRANSPORT_MODES.subway;
-        const gmapsDirUrl = `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}&travelmode=${
-          item.transport === "taxi" ? "driving" : item.transport === "walk" ? "walking" : "transit"
-        }`;
-
-        const card = document.createElement("div");
-        card.className = "bg-white rounded-[28px] shadow-xs border border-[#F0F1F4] p-5 space-y-3.5";
-        card.innerHTML = `
-          <div onclick="openEditPlaceSheet('${item.id}')" class="cursor-pointer space-y-1.5">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold text-white" style="background:${color}">Day ${item.day}</span>
-                <span class="text-xs font-extrabold text-[#111111]">${item.time}</span>
-              </div>
-              <span class="text-xs font-semibold text-gray-500">${tInfo.icon} ${tInfo.label}</span>
-            </div>
-
-            <h3 class="text-base font-extrabold text-[#111111] leading-snug">${escapeHtml(item.name)}</h3>
-
-            ${item.memo ? `<p class="text-xs text-gray-500 leading-relaxed">${escapeHtml(item.memo)}</p>` : ""}
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-[#F2F3F5]">
-            <button onclick="viewItemOnMap('${item.id}')"
-              class="h-10 rounded-full bg-[#F6F7F9] active:bg-gray-200 text-[#111111] text-xs font-bold flex items-center justify-center gap-1">
-              <span>지도</span>
-            </button>
-            <a href="${gmapsDirUrl}" target="_blank" rel="noopener noreferrer"
-              class="h-10 rounded-full bg-[#E6F6F4] active:bg-[#00A88F] active:text-white text-[#00A88F] text-xs font-bold flex items-center justify-center gap-1 transition">
-              <span>길찾기</span>
-            </a>
-          </div>
-        `;
-        container.appendChild(card);
-      });
-    }
-
-    window.viewItemOnMap = function (itemId) {
-      const traveler = getActiveTraveler();
-      const item = traveler.items.find((i) => i.id === itemId);
-      if (!item) return;
-
-      switchMainTab("map");
-      setTimeout(() => {
-        panMapTo(item.lat, item.lng, 16);
-      }, 100);
-    };
-
-    // =========================================================================
-    // [6] 일정 추가 / 수정 바텀 시트
-    // =========================================================================
-    function populateDayOptions(selectedDay) {
-      const select = document.getElementById("itemDay");
-      select.innerHTML = "";
-      for (let d = 1; d <= 10; d++) {
-        const opt = document.createElement("option");
-        opt.value = d;
-        opt.textContent = `Day ${d}`;
-        if (d === selectedDay) opt.selected = true;
-        select.appendChild(opt);
+        if (centerView) {
+          googleMap.panTo({ lat, lng });
+          googleMap.setZoom(15);
+        }
       }
     }
 
-    window.selectTransport = function (mode) {
+    // =========================================================================
+    // [7] 일정 추가 / 수정 & 장소 검색
+    // =========================================================================
+    function populateDaySelect(selectedDay = 1) {
+      const sel = document.getElementById("itemDay");
+      let html = "";
+      for (let d = 1; d <= 14; d++) {
+        html += `<option value="${d}" ${Number(selectedDay) === d ? "selected" : ""}>Day ${d}</option>`;
+      }
+      sel.innerHTML = html;
+    }
+
+    function selectTransport(mode) {
       document.getElementById("itemTransport").value = mode;
       document.querySelectorAll(".transport-btn").forEach((btn) => {
         const active = btn.dataset.mode === mode;
@@ -1169,12 +1571,12 @@ const FALLBACK_FIREBASE_CONFIG = {
             : "bg-[#F6F7F9] text-gray-600 border-transparent"
         }`;
       });
-    };
+    }
 
     function updateCoordBadge(lat, lng) {
       const badge = document.getElementById("coordStatusBadge");
-      if (lat && lng) {
-        badge.textContent = "위치 확인됨";
+      if (isValidCoord(lat, lng)) {
+        badge.textContent = "좌표 지정됨";
         badge.className = "text-[11px] font-bold text-[#00A88F]";
       } else {
         badge.textContent = "좌표 미지정";
@@ -1182,91 +1584,80 @@ const FALLBACK_FIREBASE_CONFIG = {
       }
     }
 
-    window.openAddPlaceSheet = function (presetCoords = null) {
+    function openAddPlaceSheet() {
       document.getElementById("placeSheetTitle").textContent = "일정 추가";
       document.getElementById("editItemId").value = "";
       document.getElementById("placeSearchInput").value = "";
       document.getElementById("placeSearchDropdown").classList.add("hidden");
       document.getElementById("itemName").value = "";
-      document.getElementById("itemLat").value = presetCoords ? presetCoords.lat.toFixed(6) : "";
-      document.getElementById("itemLng").value = presetCoords ? presetCoords.lng.toFixed(6) : "";
+      document.getElementById("itemLat").value = "";
+      document.getElementById("itemLng").value = "";
       document.getElementById("itemTime").value = "10:00";
       document.getElementById("itemMemo").value = "";
       document.getElementById("btnDeleteInSheet").classList.add("hidden");
 
-      updateCoordBadge(presetCoords?.lat, presetCoords?.lng);
-      populateDayOptions(selectedDayFilter !== "all" ? selectedDayFilter : 1);
+      const defaultDay = selectedDayFilter === "all" ? 1 : Number(selectedDayFilter);
+      populateDaySelect(defaultDay);
       selectTransport("subway");
+      updateCoordBadge("", "");
 
       document.getElementById("placeSheetBackdrop").classList.remove("hidden");
-    };
+    }
 
-    window.openEditPlaceSheet = function (itemId) {
+    function openEditPlaceSheet(itemId) {
       const traveler = getActiveTraveler();
-      const item = traveler.items.find((i) => i.id === itemId);
+      const item = (traveler?.items || []).find((i) => i.id === itemId);
       if (!item) return;
 
       document.getElementById("placeSheetTitle").textContent = "일정 수정";
       document.getElementById("editItemId").value = item.id;
       document.getElementById("placeSearchInput").value = "";
       document.getElementById("placeSearchDropdown").classList.add("hidden");
-      document.getElementById("itemName").value = item.name;
-      document.getElementById("itemLat").value = item.lat;
-      document.getElementById("itemLng").value = item.lng;
-      document.getElementById("itemTime").value = item.time;
+      document.getElementById("itemName").value = item.name || "";
+      document.getElementById("itemLat").value = item.lat ?? "";
+      document.getElementById("itemLng").value = item.lng ?? "";
+      document.getElementById("itemTime").value = item.time || "10:00";
       document.getElementById("itemMemo").value = item.memo || "";
       document.getElementById("btnDeleteInSheet").classList.remove("hidden");
 
-      updateCoordBadge(item.lat, item.lng);
-      populateDayOptions(item.day);
+      populateDaySelect(item.day || 1);
       selectTransport(item.transport || "subway");
+      updateCoordBadge(item.lat, item.lng);
 
       document.getElementById("placeSheetBackdrop").classList.remove("hidden");
-    };
+    }
 
-    window.closePlaceSheet = function () {
+    function closePlaceSheet() {
       document.getElementById("placeSheetBackdrop").classList.add("hidden");
-    };
+    }
 
-    window.deleteCurrentEditingItem = function () {
-      const editId = document.getElementById("editItemId").value;
-      if (!editId) return;
-      closePlaceSheet();
-      showConfirm("일정을 삭제할까요?", async () => {
-        const traveler = getActiveTraveler();
-        traveler.items = traveler.items.filter((i) => i.id !== editId);
-        await persistAppData();
-        renderAllUI();
-        renderMapRoutes(false);
-        showToast("삭제됨");
-      });
-    };
-
-    document.getElementById("placeForm").addEventListener("submit", async function (e) {
+    document.getElementById("placeForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const traveler = getActiveTraveler();
+      if (!traveler) return;
+
       const editId = document.getElementById("editItemId").value;
       const name = document.getElementById("itemName").value.trim();
-      const day = parseInt(document.getElementById("itemDay").value, 10);
-      const time = document.getElementById("itemTime").value;
-      const transport = document.getElementById("itemTransport").value;
+      const day = Number(document.getElementById("itemDay").value) || 1;
+      const time = document.getElementById("itemTime").value || "10:00";
+      const transport = document.getElementById("itemTransport").value || "subway";
       const memo = document.getElementById("itemMemo").value.trim();
-      const lat = parseFloat(document.getElementById("itemLat").value);
-      const lng = parseFloat(document.getElementById("itemLng").value);
+      const latRaw = document.getElementById("itemLat").value;
+      const lngRaw = document.getElementById("itemLng").value;
+      const lat = latRaw !== "" ? Number(latRaw) : null;
+      const lng = lngRaw !== "" ? Number(lngRaw) : null;
 
-      if (isNaN(lat) || isNaN(lng)) {
-        showToast("장소 검색 또는 지도 터치 필요");
-        return;
-      }
+      if (!name) return;
+      if (!Array.isArray(traveler.items)) traveler.items = [];
 
       if (editId) {
-        const idx = traveler.items.findIndex((i) => i.id === editId);
-        if (idx !== -1) {
-          traveler.items[idx] = { ...traveler.items[idx], name, day, time, transport, memo, lat, lng };
+        const target = traveler.items.find((i) => i.id === editId);
+        if (target) {
+          Object.assign(target, { name, day, time, transport, memo, lat, lng });
         }
       } else {
         traveler.items.push({
-          id: "item_" + Date.now(),
+          id: "it_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
           day,
           time,
           name,
@@ -1278,496 +1669,179 @@ const FALLBACK_FIREBASE_CONFIG = {
       }
 
       closePlaceSheet();
-      await persistAppData();
+      closeMapPinCard();
       renderAllUI();
       renderMapRoutes(true);
-      showToast("저장됨");
+      await persistAppData();
+      showToast(editId ? "일정이 수정되었습니다" : "일정이 추가되었습니다");
     });
 
-    // 장소 검색 (Google Places 또는 Nominatim)
-    let searchTimer = null;
-    const placeSearchInput = document.getElementById("placeSearchInput");
-    const placeSearchDropdown = document.getElementById("placeSearchDropdown");
+    function deleteCurrentEditingItem() {
+      const editId = document.getElementById("editItemId").value;
+      if (!editId) return;
+      openConfirmModal("이 일정을 삭제할까요?", async () => {
+        const traveler = getActiveTraveler();
+        if (!traveler) return;
+        traveler.items = (traveler.items || []).filter((i) => i.id !== editId);
+        closePlaceSheet();
+        closeMapPinCard();
+        renderAllUI();
+        renderMapRoutes(true);
+        await persistAppData();
+        showToast("일정이 삭제되었습니다");
+      });
+    }
 
-    placeSearchInput.addEventListener("input", function () {
-      const q = this.value.trim();
-      clearTimeout(searchTimer);
+    // 장소 검색 입력 이벤트 (Google Places 우선 + OpenStreetMap 폴백)
+    document.getElementById("placeSearchInput").addEventListener("input", (e) => {
+      const q = e.target.value.trim();
+      const dd = document.getElementById("placeSearchDropdown");
+
+      if (searchTimer) clearTimeout(searchTimer);
       if (q.length < 2) {
-        placeSearchDropdown.classList.add("hidden");
+        dd.classList.add("hidden");
         return;
       }
-      searchTimer = setTimeout(() => searchJapanPlaces(q), 300);
+
+      searchTimer = setTimeout(() => runPlaceSearch(q), 320);
     });
 
-    async function searchJapanPlaces(query) {
-      placeSearchDropdown.innerHTML = `<div class="p-3 text-xs text-gray-400 text-center">검색 중...</div>`;
-      placeSearchDropdown.classList.remove("hidden");
-
+    function runPlaceSearch(query) {
       if (mapMode === "google" && googleAutocompleteService) {
         googleAutocompleteService.getPlacePredictions(
-          { input: query, componentRestrictions: { country: "jp" }, language: "ko" },
+          { input: query, componentRestrictions: { country: "jp" } },
           (predictions, status) => {
-            if (status !== google.maps.places.PlacesServiceStatus.OK || !predictions) {
-              placeSearchDropdown.innerHTML = `<div class="p-3 text-xs text-gray-400 text-center">결과 없음</div>`;
-              return;
+            if (status === "OK" && predictions?.length) {
+              lastSearchResults = predictions.map((p) => ({
+                source: "google",
+                placeId: p.place_id,
+                title: p.structured_formatting?.main_text || p.description,
+                subtitle: p.structured_formatting?.secondary_text || "",
+              }));
+              renderSearchDropdown();
+            } else {
+              runNominatimSearch(query);
             }
-            placeSearchDropdown.innerHTML = "";
-            predictions.slice(0, 5).forEach((p) => {
-              const btn = document.createElement("button");
-              btn.type = "button";
-              btn.className = "w-full text-left px-3.5 py-2.5 active:bg-[#F6F7F9] block";
-              btn.innerHTML = `
-                <div class="text-xs font-bold text-[#111111] truncate">${escapeHtml(p.structured_formatting.main_text)}</div>
-                <div class="text-[11px] text-gray-400 truncate">${escapeHtml(p.structured_formatting.secondary_text || "")}</div>
-              `;
-              btn.onclick = () => {
-                googlePlacesService.getDetails(
-                  { placeId: p.place_id, fields: ["name", "geometry"] },
-                  (place, st) => {
-                    if (st === google.maps.places.PlacesServiceStatus.OK && place.geometry) {
-                      const lat = place.geometry.location.lat();
-                      const lng = place.geometry.location.lng();
-                      document.getElementById("itemName").value = place.name || p.structured_formatting.main_text;
-                      document.getElementById("itemLat").value = lat.toFixed(6);
-                      document.getElementById("itemLng").value = lng.toFixed(6);
-                      updateCoordBadge(lat, lng);
-                      placeSearchDropdown.classList.add("hidden");
-                    }
-                  }
-                );
-              };
-              placeSearchDropdown.appendChild(btn);
-            });
           }
         );
       } else {
-        try {
-          const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&accept-language=ko&limit=5&q=${encodeURIComponent(query)}`;
-          const res = await fetch(url);
-          const list = await res.json();
-          if (!list || list.length === 0) {
-            placeSearchDropdown.innerHTML = `<div class="p-3 text-xs text-gray-400 text-center">결과 없음</div>`;
-            return;
-          }
-          placeSearchDropdown.innerHTML = "";
-          list.forEach((item) => {
-            const title = item.display_name.split(",")[0];
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "w-full text-left px-3.5 py-2.5 active:bg-[#F6F7F9] block";
-            btn.innerHTML = `
-              <div class="text-xs font-bold text-[#111111] truncate">${escapeHtml(title)}</div>
-              <div class="text-[11px] text-gray-400 truncate">${escapeHtml(item.display_name)}</div>
-            `;
-            btn.onclick = () => {
-              document.getElementById("itemName").value = title;
-              document.getElementById("itemLat").value = parseFloat(item.lat).toFixed(6);
-              document.getElementById("itemLng").value = parseFloat(item.lon).toFixed(6);
-              updateCoordBadge(item.lat, item.lon);
-              placeSearchDropdown.classList.add("hidden");
-            };
-            placeSearchDropdown.appendChild(btn);
-          });
-        } catch (e) {
-          placeSearchDropdown.innerHTML = `<div class="p-3 text-xs text-rose-500 text-center">오류</div>`;
-        }
+        runNominatimSearch(query);
       }
     }
 
-    // =========================================================================
-    // [7] 지도 엔진 (Google Maps & CartoDB Positron Leaflet Fallback)
-    // =========================================================================
-    function initMapEngine() {
-      if (activeGoogleKey) {
-        loadGoogleMaps(activeGoogleKey);
-      } else {
-        initLeafletFallback();
+    async function runNominatimSearch(query) {
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=jp&accept-language=ko&limit=6&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url);
+        const rows = await res.json();
+        lastSearchResults = (rows || []).map((r) => ({
+          source: "osm",
+          title: (r.display_name || "").split(",")[0],
+          subtitle: (r.display_name || "").split(",").slice(1, 3).join(", "),
+          lat: Number(r.lat),
+          lng: Number(r.lon),
+        }));
+        renderSearchDropdown();
+      } catch (e) {
+        lastSearchResults = [];
+        renderSearchDropdown();
       }
     }
 
-    function loadGoogleMaps(apiKey) {
-      if (window.google && window.google.maps) {
-        setupGoogleMap();
-        return;
-      }
-      window.gm_authFailure = () => initLeafletFallback();
-      window.setupGoogleMap = setupGoogleMap;
-
-      const script = document.createElement("script");
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=ko&callback=setupGoogleMap`;
-      script.async = true;
-      script.defer = true;
-      script.onerror = () => initLeafletFallback();
-      document.head.appendChild(script);
-    }
-
-    function setupGoogleMap() {
-      mapMode = "google";
-      if (leafletMap) {
-        leafletMap.remove();
-        leafletMap = null;
-      }
-
-      const container = document.getElementById("mapContainer");
-      container.innerHTML = "";
-
-      googleMap = new google.maps.Map(container, {
-        center: { lat: 35.6812, lng: 139.7671 },
-        zoom: 12,
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: false,
-        gestureHandling: isMapUnlocked ? "greedy" : "none",
-        draggable: isMapUnlocked,
-        zoomControl: isMapUnlocked,
-        disableDoubleClickZoom: !isMapUnlocked,
-      });
-
-      googleDirectionsService = new google.maps.DirectionsService();
-      googleAutocompleteService = new google.maps.places.AutocompleteService();
-      googlePlacesService = new google.maps.places.PlacesService(googleMap);
-
-      googleMap.addListener("click", (e) => {
-        if (!isMapUnlocked) return;
-        closeMapPinCard();
-        openAddPlaceSheet({ lat: e.latLng.lat(), lng: e.latLng.lng() });
-      });
-
-      renderMapRoutes(true);
-      if (userGpsCoords) renderGpsMarker();
-    }
-
-    function initLeafletFallback() {
-      mapMode = "leaflet";
-      if (leafletMap) {
-        renderMapRoutes(true);
+    function renderSearchDropdown() {
+      const dd = document.getElementById("placeSearchDropdown");
+      if (!lastSearchResults.length) {
+        dd.innerHTML = `<div class="p-3.5 text-xs text-gray-400 text-center">검색 결과가 없습니다</div>`;
+        dd.classList.remove("hidden");
         return;
       }
 
-      const container = document.getElementById("mapContainer");
-      container.innerHTML = "";
-
-      leafletMap = L.map(container, {
-        zoomControl: false,
-        attributionControl: false,
-        dragging: isMapUnlocked,
-        touchZoom: isMapUnlocked,
-        doubleClickZoom: isMapUnlocked,
-        scrollWheelZoom: isMapUnlocked,
-      }).setView([35.6812, 139.7671], 12);
-
-      // 깔끔한 미니멀 라이트 타일 (CartoDB Positron)
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19,
-      }).addTo(leafletMap);
-
-      leafletMap.on("click", (e) => {
-        if (!isMapUnlocked) return;
-        closeMapPinCard();
-        openAddPlaceSheet({ lat: e.latlng.lat, lng: e.latlng.lng });
-      });
-
-      renderMapRoutes(true);
-      if (userGpsCoords) renderGpsMarker();
+      dd.innerHTML = lastSearchResults
+        .map(
+          (r, idx) => `
+          <button type="button" onclick="selectSearchResult(${idx})"
+            class="w-full text-left px-4 py-3 active:bg-[#F6F7F9] transition">
+            <div class="text-xs font-bold text-[#111111] truncate">${escapeHtml(r.title)}</div>
+            ${r.subtitle ? `<div class="text-[11px] text-gray-400 truncate mt-0.5">${escapeHtml(r.subtitle)}</div>` : ""}
+          </button>`
+        )
+        .join("");
+      dd.classList.remove("hidden");
     }
 
-    // =========================================================================
-    // [8] 일자별 색상 경로 및 마커 렌더링
-    // =========================================================================
-    function renderMapRoutes(shouldFit = false) {
-      if (mapMode === "google" && googleMap) {
-        renderGoogleRoutes(shouldFit);
-      } else if (leafletMap) {
-        renderLeafletRoutes(shouldFit);
-      }
-    }
+    function selectSearchResult(idx) {
+      const item = lastSearchResults[idx];
+      if (!item) return;
 
-    function renderGoogleRoutes(shouldFit) {
-      googleOverlays.forEach((o) => o.setMap(null));
-      googleOverlays = [];
+      document.getElementById("placeSearchDropdown").classList.add("hidden");
+      document.getElementById("placeSearchInput").value = "";
+      document.getElementById("itemName").value = item.title;
 
-      const traveler = getActiveTraveler();
-      const sorted = [...traveler.items].sort((a, b) => {
-        if (a.day !== b.day) return a.day - b.day;
-        return (a.time || "").localeCompare(b.time || "");
-      });
-
-      const days = getAvailableDays(traveler);
-      const bounds = new google.maps.LatLngBounds();
-      let hasPoints = false;
-
-      days.forEach((day) => {
-        if (selectedDayFilter !== "all" && selectedDayFilter !== day) return;
-        const dayItems = sorted.filter((i) => i.day === day);
-        if (dayItems.length === 0) return;
-
-        const color = getDayColor(day);
-
-        dayItems.forEach((item, idx) => {
-          hasPoints = true;
-          const pos = { lat: item.lat, lng: item.lng };
-          bounds.extend(pos);
-
-          const icon = {
-            url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
-              <svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34">
-                <circle cx="17" cy="17" r="14" fill="${color}" stroke="#FFFFFF" stroke-width="2.5"/>
-                <text x="17" y="21.5" font-family="sans-serif" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle">${idx + 1}</text>
-              </svg>
-            `)}`,
-            scaledSize: new google.maps.Size(34, 34),
-            anchor: new google.maps.Point(17, 17),
-          };
-
-          const marker = new google.maps.Marker({
-            position: pos,
-            map: googleMap,
-            icon,
-            zIndex: 100 + idx,
-          });
-
-          marker.addListener("click", () => {
-            if (!isMapUnlocked) return;
-            openMapPinCard(item);
-          });
-
-          googleOverlays.push(marker);
-        });
-
-        for (let i = 0; i < dayItems.length - 1; i++) {
-          drawGoogleSegment(dayItems[i], dayItems[i + 1], color);
-        }
-      });
-
-      if (shouldFit && hasPoints) {
-        googleMap.fitBounds(bounds, 60);
-      }
-    }
-
-    function drawGoogleSegment(from, to, color) {
-      const mode = to.transport || "subway";
-      const req = {
-        origin: { lat: from.lat, lng: from.lng },
-        destination: { lat: to.lat, lng: to.lng },
-      };
-
-      if (mode === "subway") {
-        req.travelMode = google.maps.TravelMode.TRANSIT;
-        req.transitOptions = { modes: ["SUBWAY", "RAIL", "TRAIN"] };
-      } else if (mode === "bus") {
-        req.travelMode = google.maps.TravelMode.TRANSIT;
-        req.transitOptions = { modes: ["BUS"] };
-      } else if (mode === "taxi") {
-        req.travelMode = google.maps.TravelMode.DRIVING;
-      } else {
-        req.travelMode = google.maps.TravelMode.WALKING;
-      }
-
-      googleDirectionsService.route(req, (res, status) => {
-        if (status === "OK" && res.routes && res.routes[0]) {
-          const line = new google.maps.Polyline({
-            path: res.routes[0].overview_path,
-            geodesic: true,
-            strokeColor: color,
-            strokeOpacity: 0.9,
-            strokeWeight: 4.5,
-            map: googleMap,
-          });
-          googleOverlays.push(line);
-        } else {
-          const fallback = new google.maps.Polyline({
-            path: [{ lat: from.lat, lng: from.lng }, { lat: to.lat, lng: to.lng }],
-            strokeColor: color,
-            strokeOpacity: 0.75,
-            strokeWeight: 4,
-            map: googleMap,
-          });
-          googleOverlays.push(fallback);
-        }
-      });
-    }
-
-    function renderLeafletRoutes(shouldFit) {
-      leafletLayers.forEach((l) => leafletMap.removeLayer(l));
-      leafletLayers = [];
-
-      const traveler = getActiveTraveler();
-      const sorted = [...traveler.items].sort((a, b) => {
-        if (a.day !== b.day) return a.day - b.day;
-        return (a.time || "").localeCompare(b.time || "");
-      });
-
-      const days = getAvailableDays(traveler);
-      const bounds = [];
-
-      days.forEach((day) => {
-        if (selectedDayFilter !== "all" && selectedDayFilter !== day) return;
-        const dayItems = sorted.filter((i) => i.day === day);
-        if (dayItems.length === 0) return;
-
-        const color = getDayColor(day);
-
-        dayItems.forEach((item, idx) => {
-          bounds.push([item.lat, item.lng]);
-
-          const icon = L.divIcon({
-            className: "custom-pin-wrap",
-            html: `<div class="pin-badge" style="background:${color}">${idx + 1}</div>`,
-            iconSize: [30, 30],
-            iconAnchor: [15, 15],
-          });
-
-          const marker = L.marker([item.lat, item.lng], { icon }).addTo(leafletMap);
-          marker.on("click", (e) => {
-            L.DomEvent.stopPropagation(e);
-            if (!isMapUnlocked) return;
-            openMapPinCard(item);
-          });
-
-          leafletLayers.push(marker);
-        });
-
-        for (let i = 0; i < dayItems.length - 1; i++) {
-          drawLeafletSegment(dayItems[i], dayItems[i + 1], color);
-        }
-      });
-
-      if (shouldFit && bounds.length > 0) {
-        leafletMap.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
-      }
-    }
-
-    async function drawLeafletSegment(from, to, color) {
-      const mode = to.transport || "subway";
-      const tInfo = TRANSPORT_MODES[mode] || TRANSPORT_MODES.subway;
-
-      if (mode === "taxi" || mode === "walk") {
-        const profile = mode === "taxi" ? "driving" : "foot";
-        const key = `${profile}_${from.lat},${from.lng}_${to.lat},${to.lng}`;
-        let coords = osrmCache[key];
-
-        if (!coords) {
-          try {
-            const url = `https://router.project-osrm.org/route/v1/${profile}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
-            const res = await fetch(url);
-            const data = await res.json();
-            if (data.routes && data.routes[0]) {
-              coords = data.routes[0].geometry.coordinates.map((c) => [c[1], c[0]]);
-              osrmCache[key] = coords;
+      if (item.source === "google" && googlePlacesService && item.placeId) {
+        googlePlacesService.getDetails(
+          { placeId: item.placeId, fields: ["geometry", "name"] },
+          (place, status) => {
+            if (status === "OK" && place?.geometry?.location) {
+              const lat = place.geometry.location.lat();
+              const lng = place.geometry.location.lng();
+              document.getElementById("itemLat").value = lat;
+              document.getElementById("itemLng").value = lng;
+              updateCoordBadge(lat, lng);
             }
-          } catch (e) {}
-        }
-
-        if (coords && coords.length > 1) {
-          const line = L.polyline(coords, {
-            color,
-            weight: 4,
-            opacity: 0.88,
-            dashArray: mode === "walk" ? "5, 7" : null,
-          }).addTo(leafletMap);
-          leafletLayers.push(line);
-
-          const mid = coords[Math.floor(coords.length / 2)];
-          addLeafletModeDot(mid[0], mid[1], tInfo.icon);
-          return;
-        }
+          }
+        );
+      } else if (isValidCoord(item.lat, item.lng)) {
+        document.getElementById("itemLat").value = item.lat;
+        document.getElementById("itemLng").value = item.lng;
+        updateCoordBadge(item.lat, item.lng);
       }
-
-      const curve = generateCurve([from.lat, from.lng], [to.lat, to.lng]);
-      const line = L.polyline(curve, {
-        color,
-        weight: 4,
-        opacity: 0.85,
-        dashArray: mode === "subway" ? "8, 6" : mode === "bus" ? "5, 5" : null,
-      }).addTo(leafletMap);
-      leafletLayers.push(line);
-
-      const mid = curve[Math.floor(curve.length / 2)];
-      addLeafletModeDot(mid[0], mid[1], tInfo.icon);
-    }
-
-    function addLeafletModeDot(lat, lng, iconChar) {
-      const icon = L.divIcon({
-        className: "custom-pin-wrap",
-        html: `<div class="route-mode-dot">${iconChar}</div>`,
-        iconSize: [22, 22],
-        iconAnchor: [11, 11],
-      });
-      const m = L.marker([lat, lng], { icon, interactive: false }).addTo(leafletMap);
-      leafletLayers.push(m);
-    }
-
-    function generateCurve(start, end) {
-      const pts = [];
-      const midLat = (start[0] + end[0]) / 2;
-      const midLng = (start[1] + end[1]) / 2;
-      const ctrlLat = midLat + (end[1] - start[1]) * 0.12;
-      const ctrlLng = midLng - (end[0] - start[0]) * 0.12;
-      for (let t = 0; t <= 1; t += 0.05) {
-        pts.push([
-          (1 - t) * (1 - t) * start[0] + 2 * (1 - t) * t * ctrlLat + t * t * end[0],
-          (1 - t) * (1 - t) * start[1] + 2 * (1 - t) * t * ctrlLng + t * t * end[1],
-        ]);
-      }
-      return pts;
-    }
-
-    function panMapTo(lat, lng, zoom = 15) {
-      if (mapMode === "google" && googleMap) {
-        googleMap.panTo({ lat, lng });
-        googleMap.setZoom(zoom);
-      } else if (leafletMap) {
-        leafletMap.setView([lat, lng], zoom, { animate: true });
-      }
-    }
-
-    function fitMapBounds() {
-      renderMapRoutes(true);
     }
 
     // =========================================================================
-    // [9] 마스터 인원 관리 & 설정
+    // [8] 마스터 인원 관리
     // =========================================================================
-    window.openMemberSheet = function () {
+    function openMemberSheet() {
       resetMemberForm();
       renderMemberList();
       document.getElementById("memberSheetBackdrop").classList.remove("hidden");
-    };
+    }
 
-    window.closeMemberSheet = function () {
+    function closeMemberSheet() {
       document.getElementById("memberSheetBackdrop").classList.add("hidden");
-    };
+    }
 
-    window.resetMemberForm = function () {
+    function resetMemberForm() {
       document.getElementById("editMemberId").value = "";
       document.getElementById("memberName").value = "";
       document.getElementById("memberPassword").value = "";
       document.getElementById("memberSubmitLabel").textContent = "추가";
       document.getElementById("btnCancelMemberEdit").classList.add("hidden");
-    };
+    }
 
     function renderMemberList() {
       const container = document.getElementById("memberListContainer");
-      container.innerHTML = "";
-      appData.users.forEach((u) => {
-        const isMaster = u.role === "master";
-        const row = document.createElement("div");
-        row.className = "flex items-center justify-between px-4 py-3 rounded-[22px] bg-[#F6F7F9]";
-        row.innerHTML = `
-          <div>
-            <span class="text-xs font-extrabold text-[#111111]">${escapeHtml(u.name)}</span>
-            <span class="text-[11px] text-gray-400 ml-2">${escapeHtml(u.password)}</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button onclick="editMember('${u.id}')" class="h-8 px-3 rounded-full bg-white shadow-2xs text-[11px] font-bold">수정</button>
-            ${!isMaster ? `<button onclick="requestDeleteMember('${u.id}')" class="h-8 px-3 rounded-full bg-rose-50 text-rose-600 text-[11px] font-bold">삭제</button>` : ""}
-          </div>
-        `;
-        container.appendChild(row);
-      });
+      container.innerHTML = appData.users
+        .map((u) => {
+          const isMaster = u.role === "master";
+          return `
+            <div class="flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-[#F6F7F9]">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-extrabold text-[#111111] truncate">${escapeHtml(u.name)}</span>
+                  ${isMaster ? `<span class="px-2 py-0.5 rounded-full bg-[#111111] text-white text-[10px] font-bold">마스터</span>` : ""}
+                </div>
+                <div class="text-[11px] text-gray-500 mt-0.5">비밀번호: ${escapeHtml(u.password)} · 일정 ${(u.items || []).length}개</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="editMember('${u.id}')" class="h-8 px-3 rounded-full bg-white text-xs font-bold text-[#111111]">수정</button>
+                ${!isMaster ? `<button type="button" onclick="confirmDeleteMember('${u.id}')" class="h-8 px-3 rounded-full bg-rose-50 text-xs font-bold text-rose-600">삭제</button>` : ""}
+              </div>
+            </div>`;
+        })
+        .join("");
     }
 
-    window.editMember = function (userId) {
+    function editMember(userId) {
       const u = appData.users.find((x) => x.id === userId);
       if (!u) return;
       document.getElementById("editMemberId").value = u.id;
@@ -1775,13 +1849,34 @@ const FALLBACK_FIREBASE_CONFIG = {
       document.getElementById("memberPassword").value = u.password;
       document.getElementById("memberSubmitLabel").textContent = "저장";
       document.getElementById("btnCancelMemberEdit").classList.remove("hidden");
-    };
+    }
 
-    document.getElementById("memberForm").addEventListener("submit", async function (e) {
+    function confirmDeleteMember(userId) {
+      const u = appData.users.find((x) => x.id === userId);
+      if (!u || u.role === "master") return;
+      openConfirmModal(`${u.name} 계정을 삭제할까요?`, async () => {
+        appData.users = appData.users.filter((x) => x.id !== userId);
+        if (activeTravelerId === userId) activeTravelerId = loggedInUser.id;
+        renderMemberList();
+        renderAllUI();
+        renderMapRoutes(true);
+        await persistAppData();
+        showToast("인원이 삭제되었습니다");
+      });
+    }
+
+    document.getElementById("memberForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const editId = document.getElementById("editMemberId").value;
       const name = document.getElementById("memberName").value.trim();
       const password = document.getElementById("memberPassword").value.trim();
+      if (!name || !password) return;
+
+      const dup = appData.users.find((u) => u.name === name && u.id !== editId);
+      if (dup) {
+        showToast("이미 같은 이름이 있습니다");
+        return;
+      }
 
       if (editId) {
         const u = appData.users.find((x) => x.id === editId);
@@ -1790,108 +1885,124 @@ const FALLBACK_FIREBASE_CONFIG = {
           u.password = password;
         }
       } else {
-        if (appData.users.some((x) => x.name === name)) {
-          showToast("중복된 이름");
-          return;
-        }
         appData.users.push({
           id: "u_" + Date.now(),
           name,
           password,
-          role: "user",
+          role: "member",
           items: [],
         });
       }
 
-      await persistAppData();
       resetMemberForm();
       renderMemberList();
       renderAllUI();
-      showToast("저장됨");
+      await persistAppData();
+      showToast(editId ? "인원 정보가 수정되었습니다" : "새 인원이 추가되었습니다");
     });
 
-    window.requestDeleteMember = function (userId) {
-      showConfirm("인원을 삭제할까요?", async () => {
-        appData.users = appData.users.filter((x) => x.id !== userId);
-        if (activeTravelerId === userId) activeTravelerId = loggedInUser.id;
-        await persistAppData();
-        renderMemberList();
-        renderAllUI();
-        renderMapRoutes(true);
-        showToast("삭제됨");
-      });
-    };
-
-    window.openSettingsSheet = function () {
-      document.getElementById("settingsApiKeyInput").value = appData.googleMapsApiKey || DEFAULT_GOOGLE_MAPS_API_KEY || "";
+    // =========================================================================
+    // [9] 마스터 설정 (Google Maps API 키 전 기기 동기화)
+    // =========================================================================
+    function openSettingsSheet() {
+      document.getElementById("settingsApiKeyInput").value = appData.googleMapsApiKey || "";
+      setSyncDot(isCloudConnected ? "online" : "offline");
       document.getElementById("settingsSheetBackdrop").classList.remove("hidden");
-    };
+    }
 
-    window.closeSettingsSheet = function () {
+    function closeSettingsSheet() {
       document.getElementById("settingsSheetBackdrop").classList.add("hidden");
-    };
+    }
 
-    window.saveGlobalApiKey = async function () {
+    async function saveGlobalApiKey() {
       const key = document.getElementById("settingsApiKeyInput").value.trim();
-      if (!key) return;
       appData.googleMapsApiKey = key;
-      activeGoogleKey = key;
-      await persistAppData();
+      const synced = await persistAppData();
       closeSettingsSheet();
-      initMapEngine();
-      showToast("적용됨");
-    };
+      initMapEngine(true);
+      showToast(synced ? "API 키가 모든 기기에 동기화되었습니다" : "로컬에만 저장됨 (클라우드 연결 확인 필요)");
+    }
 
-    window.clearGlobalApiKey = async function () {
+    async function clearGlobalApiKey() {
+      document.getElementById("settingsApiKeyInput").value = "";
       appData.googleMapsApiKey = "";
-      activeGoogleKey = "";
       await persistAppData();
       closeSettingsSheet();
-      initLeafletFallback();
-      showToast("초기화됨");
-    };
+      initMapEngine(true);
+      showToast("무료 기본 지도로 전환되었습니다");
+    }
 
     // =========================================================================
-    // [10] 유틸리티
+    // [10] 확인 모달 / 유틸리티
     // =========================================================================
-    function showConfirm(message, onConfirm) {
+    function openConfirmModal(message, onOk) {
       document.getElementById("confirmMessage").textContent = message;
-      confirmCallback = onConfirm;
+      confirmCallback = onOk;
       document.getElementById("confirmModal").classList.remove("hidden");
     }
 
-    window.closeConfirmModal = function () {
-      document.getElementById("confirmModal").classList.add("hidden");
+    function closeConfirmModal() {
       confirmCallback = null;
-    };
+      document.getElementById("confirmModal").classList.add("hidden");
+    }
 
-    document.getElementById("confirmOkBtn").addEventListener("click", () => {
-      if (confirmCallback) confirmCallback();
+    document.getElementById("confirmOkBtn").addEventListener("click", async () => {
+      const fn = confirmCallback;
       closeConfirmModal();
+      if (typeof fn === "function") await fn();
     });
 
-    function showToast(message) {
+    function showToast(msg) {
       const container = document.getElementById("toastContainer");
-      const el = document.createElement("div");
-      el.className = "toast-anim px-4 py-2.5 rounded-full bg-[#111111] text-white text-xs font-bold shadow-lg";
-      el.textContent = message;
-      container.innerHTML = "";
-      container.appendChild(el);
-      setTimeout(() => { if (el.parentNode) el.remove(); }, 2000);
+      container.innerHTML = `<div class="toast-anim px-4 py-2.5 rounded-full bg-[#111111]/90 text-white text-xs font-bold shadow-lg whitespace-nowrap">${escapeHtml(msg)}</div>`;
+      setTimeout(() => {
+        if (container.firstChild) container.innerHTML = "";
+      }, 2600);
+    }
+
+    function isValidCoord(lat, lng) {
+      return lat !== null && lng !== null && lat !== "" && lng !== "" && !Number.isNaN(Number(lat)) && !Number.isNaN(Number(lng));
     }
 
     function escapeHtml(str) {
-      if (!str) return "";
-      return String(str)
+      return String(str || "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
-      initFirebaseSync();
+    // HTML onclick 핸들러 전역 노출
+    Object.assign(window, {
+      openMemberSheet,
+      closeMemberSheet,
+      resetMemberForm,
+      editMember,
+      confirmDeleteMember,
+      openSettingsSheet,
+      closeSettingsSheet,
+      saveGlobalApiKey,
+      clearGlobalApiKey,
+      logout,
+      onTravelerChange,
+      selectDayFilter,
+      switchMainTab,
+      setMapInteractive,
+      closeMapPinCard,
+      centerToMyGps,
+      openAddPlaceSheet,
+      openEditPlaceSheet,
+      closePlaceSheet,
+      selectTransport,
+      deleteCurrentEditingItem,
+      selectSearchResult,
+      openExternalDirections,
+      closeConfirmModal,
     });
+
+    // 앱 시작
+    initFirebaseSync();
   </script>
 </body>
 </html>

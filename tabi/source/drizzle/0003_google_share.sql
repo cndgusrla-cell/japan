@@ -1,0 +1,2 @@
+ALTER TABLE routes ADD COLUMN google_share_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE routes ADD COLUMN google_share_note TEXT NOT NULL DEFAULT '';

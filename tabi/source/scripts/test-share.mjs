@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const src=readFileSync('web/app.js','utf8');
+const parser=src.slice(src.indexOf('function readGoogleShare('),src.indexOf('function shareRouteLink('));
+const parse=vm.runInNewContext(parser+'\nreadGoogleShare',{URL});
+assert.equal(parse('나리타공항 → 디즈니랜드\nhttps://maps.app.goo.gl/ExampleTest'), 'https://maps.app.goo.gl/ExampleTest');
+assert.equal(parse('경로 https://www.google.com/maps/dir/?api=1&origin=Tokyo&destination=Maihama&travelmode=transit'),'https://www.google.com/maps/dir/?api=1&origin=Tokyo&destination=Maihama&travelmode=transit');
+assert.equal(parse('https://maps.app.goo.gl.evil.example/abc'),'');
+assert.equal(parse('https://google.com/url?q=evil'),'');
+assert.equal(parse('javascript:alert(1)'),'');
+assert.equal(parse('https://user@maps.app.goo.gl/abc'),'');
+assert.equal(parse('https://goo.gl/maps/ExampleTest'),'https://goo.gl/maps/ExampleTest');
+console.log('PASS: Android/iOS copied Google Maps URL and shared text extraction, allowed origin/path, malicious links rejected');

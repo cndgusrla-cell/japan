@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../dist/server/index.js';
 const sqlite=new DatabaseSync(':memory:');
-sqlite.exec('PRAGMA foreign_keys=ON;'+readFileSync('drizzle/0000_initial.sql','utf8')+readFileSync('drizzle/0001_planning.sql','utf8')+readFileSync('drizzle/0002_transit.sql','utf8'));
+sqlite.exec('PRAGMA foreign_keys=ON;'+readFileSync('drizzle/0000_initial.sql','utf8')+readFileSync('drizzle/0001_planning.sql','utf8')+readFileSync('drizzle/0002_transit.sql','utf8')+readFileSync('drizzle/0003_google_share.sql','utf8'));
 function prepared(sql,args=[]){return {bind(...a){return prepared(sql,a)},async first(){return sqlite.prepare(sql).get(...args)},async all(){return {results:sqlite.prepare(sql).all(...args)}},async run(){const r=sqlite.prepare(sql).run(...args);return {meta:{changes:r.changes}}}}}
 const DB={prepare:sql=>prepared(sql),async batch(q){sqlite.exec('BEGIN');try{const res=[];for(const v of q)res.push(await v.run());sqlite.exec('COMMIT');return res}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 const env={DB,ADMIN_INITIAL_PASSWORD:'TEST-ONLY-123',GOOGLE_MAPS_KEY:'test-only'};
@@ -46,8 +46,21 @@ globalThis.fetch=async(url)=>{const u=new URL(url);assert.equal(u.host,'api.tran
 const japan=await api(p+'/route-query','POST',query,member);assert.equal(japan.ok,true);const chosen=japan.routes[0];assert.equal(chosen.provider,'Japan Transit');assert.equal(chosen.duration,1500000);assert.equal(chosen.arrivalTime,'2027-01-05T01:10:00.000Z');assert.equal(chosen.segments[0].approximate,true);assert.equal(chosen.segments[1].approximate,false);assert.deepEqual(chosen.credits,['Test attribution']);assert.equal(chosen.steps.length,3);
 await api(p+'/routes','POST',{from_id:i,to_id:j,mode:'TRANSIT',alt:0,departure:'2027-01-05T09:45',provider:'Japan Transit',snapshot:chosen},member);
 const savedJapan=(await api(p,'GET',undefined,admin)).routes[0];assert.equal(savedJapan.provider,'Japan Transit');assert.equal(JSON.parse(savedJapan.transit_snapshot).arrivalTime,chosen.arrivalTime);assert.equal(JSON.parse(savedJapan.transit_snapshot).segments.length,2);
+// Shared link and chosen path are independent, durable team data.
+const shared='https://maps.app.goo.gl/ExampleRouteForTest';
+const selection={from_id:i,to_id:j,mode:'TRANSIT',alt:0,departure:'2027-01-05T09:45',provider:'Japan Transit',snapshot:chosen,google_share_url:shared,google_share_note:'Test train via Station A'};
+await api(p+'/routes','POST',selection,member);
+const linked=(await api(p,'GET',undefined,admin)).routes[0];assert.equal(linked.google_share_url,shared);assert.equal(linked.google_share_note,'Test train via Station A');assert.equal(JSON.parse(linked.transit_snapshot).segments.length,2);
+await api(p+'/routes','POST',{...selection,google_share_url:'https://maps.app.goo.gl.evil.example/abc'},member,400);
+await api(p+'/routes','POST',{...selection,google_share_url:'https://google.com/url?q=evil'},member,400);
+await api(p+'/routes','POST',{...selection,snapshot:undefined},member,400);
+await api('/trips/'+b+'/routes','POST',selection,member,403);
+await api(p+'/routes','POST',{from_id:i,to_id:j,mode:'TRANSIT',alt:0,departure:'2027-01-05T09:45',provider:'Google Maps link',google_share_url:shared,google_share_note:'Link only'},member);
+const only=(await api(p,'GET',undefined,admin)).routes[0];assert.equal(only.provider,'Google Maps link');assert.equal(only.transit_snapshot,'');assert.equal(only.manual_minutes,0);assert.equal(only.google_share_url,shared);
+
 await api(p+'/routes','POST',{from_id:i,to_id:j,mode:'TRANSIT',alt:0,departure:'2027-01-05T09:45',provider:'Google Routes REST'},member);
 assert.equal((await api(p,'GET',undefined,admin)).routes[0].transit_snapshot,'');
+assert.equal((await api(p,'GET',undefined,admin)).routes[0].google_share_url,'');
 
 globalThis.fetch=originalFetch;
 
@@ -61,4 +74,4 @@ await api('/trips/'+b,'DELETE',undefined,admin);
 await api('/users/'+uid,'DELETE',undefined,admin);
 await api('/logout','POST',{},admin);
 await api('/me','GET',undefined,admin,401);
-console.log('PASS: administrator, login, session, team assignment/isolation, multi-user editing, conflict detection, route selection, manual route, REST calculation/denial, reservation/duration, checklist, expenses, removal, logout');
+console.log('PASS: administrator, login, session, team assignment/isolation, multi-user editing, conflict detection, route selection, manual route, Google share link validation/team storage/link-only, REST calculation/denial, reservation/duration, checklist, expenses, removal, logout');

@@ -30,6 +30,62 @@ async function googleRouteRequest(env,origin,destination,mode,departure){
  return routes.length?{ok:true,routes}:{ok:false,reason:'ZERO_RESULTS',detail:'해당 출발 시각에 조회 가능한 경로가 없습니다.'};
  }catch(e){return{ok:false,reason:'NETWORK_ERROR',detail:'Routes API와 서버 연결에 실패했습니다.'}}
 }
+const JAPAN_PROVIDER='Japan Transit';
+const japanPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180?{lat:p.lat,lng:p.lon}:null;
+function geoDistance(a,b){const r=Math.PI/180,d=(b.lat-a.lat)*r,e=(b.lng-a.lng)*r;return 12742000*Math.asin(Math.min(1,Math.sqrt(Math.sin(d/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(e/2)**2)))}
+function japanOptions(j,departure){
+ const ms=Date.parse(departure),local=new Date(ms+32400000).toISOString(),date=local.slice(0,10).replaceAll('-',''),base=Date.parse(local.slice(0,10)+'T00:00:00+09:00'),requested=(ms-base)/1000;
+ if(j.date!==date||j.timezone!=='Asia/Tokyo'||!Array.isArray(j.options))return [];
+ const clock=s=>{if(!Number.isFinite(s))return '';const n=Math.floor(s/60),d=Math.floor(n/1440),m=((n%1440)+1440)%1440;return (d>0?'+'+d+'일 ':'')+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+ const iso=s=>new Date(base+s*1000).toISOString();
+ const output=[];
+ for(const o of j.options.slice(0,8)){
+  const q=o.journey;if(!q||!Array.isArray(q.legs)||!q.legs.some(l=>l.kind==='transit')||!Number.isFinite(q.arrivalSecs)||!Number.isFinite(q.departureSecs)||q.arrivalSecs<=requested||q.arrivalSecs-requested>86400)continue;
+  const raw=o.map?.segments;if(!Array.isArray(raw))continue;
+  const pts=new Map((o.map?.points||[]).map(p=>[p.id,p]));
+  const segments=raw.map(s=>({path:(s.polyline||[]).map(japanPoint).filter(Boolean),approximate:!['osmWalk','gtfsShape','gsiRailCenterline','openRailwayMap'].includes(s.geometrySource),kind:s.kind,source:s.geometrySource})).filter(s=>s.path.length>1);
+  const path=segments.flatMap(s=>s.path);if(path.length<2||path.length>8000)continue;
+  const access=Math.max(0,Number(q.accessWalkSecs)||0),egress=Math.max(0,Number(q.egressWalkSecs)||0),train=q.legs.filter(l=>l.kind==='transit'),first=train[0],last=train.at(-1),steps=[];
+  const add=(text,mode,start)=>steps.push({text:str(text,500),mode,start:japanPoint(pts.get(start))});
+  const walkMin=n=>Math.max(1,Math.ceil(n/60))+'분';
+  if(access)add('출발지 → '+(first.from?.name||'승차역')+' · 도보 약 '+walkMin(access),'WALK','origin');
+  for(const l of q.legs){
+   const from=l.from?.name||'승차',to=l.to?.name||'하차',platform=l.from?.platformCode?' · '+l.from.platformCode+'번 승강장':'';
+   if(l.kind==='transit')add(clock(l.departureSecs)+' 출발 · '+(l.routeName||'대중교통')+' · '+from+' → '+to+platform+(l.headsign?' · '+l.headsign+' 방면':'')+' · '+clock(l.arrivalSecs)+' 도착'+(l.headwayBased?' (배차 간격 기준)':''),'TRANSIT',l.from?.id);
+   else if(l.kind==='walk')add('환승 도보 · '+from+' → '+to+(Number.isFinite(l.arrivalSecs-l.departureSecs)?' · 약 '+walkMin(l.arrivalSecs-l.departureSecs):''),'WALK',l.from?.id);
+  }
+  if(egress)add((last.to?.name||'하차역')+' → 목적지 · 도보 약 '+walkMin(egress),'WALK',last.to?.id);
+  const feedIds=new Set(train.flatMap(l=>l.feedIds||[])),feeds=(j.coverage?.feeds||[]).filter(f=>feedIds.has(f.feedId));
+  const credits=[...new Set(feeds.map(f=>str(f.name,240)).filter(Boolean))];
+  if(segments.some(s=>['osmWalk','openRailwayMap'].includes(s.source)))credits.push('© OpenStreetMap contributors');
+  if(segments.some(s=>s.source==='openRailwayMap'))credits.push('OpenRailwayMap');
+  if(segments.some(s=>s.source==='gsiRailCenterline'))credits.push('国土地理院 (GSI) 鉄道中心線');
+  const fare=q.fare,price=fare&&Number.isFinite(fare.ticket)&&fare.ticket>0&&(fare.currency==='JPY'||!fare.currency)?'¥'+fare.ticket+' (제공된 승차권 요금)':'';
+  output.push({provider:JAPAN_PROVIDER,path,segments,duration:Math.round((q.arrivalSecs-requested)*1000),distance:Math.round(segments.reduce((sum,s)=>sum+s.path.slice(1).reduce((n,p,i)=>n+geoDistance(s.path[i],p),0),0)),departureTime:iso(Math.max(requested,q.departureSecs-access)),arrivalTime:iso(q.arrivalSecs),firstBoardTime:iso(q.departureSecs),description:train.map(l=>l.routeName||'대중교통').join(' → '),transferCount:Math.max(0,train.length-1),fare:price,steps,approximate:segments.some(s=>s.approximate),credits,stale:feeds.some(f=>f.stale),queriedAt:new Date().toISOString()});
+ }
+ return output.sort((a,b)=>a.duration-b.duration).slice(0,4);
+}
+async function japanRouteRequest(origin,destination,departure){
+ const dep=departure||new Date().toISOString(),local=new Date(Date.parse(dep)+32400000).toISOString(),u=new URL('https://api.transit.ls8h.com/api/v1/guidance/plan');
+ u.search=new URLSearchParams({from:'geo:'+origin.lat+','+origin.lng,to:'geo:'+destination.lat+','+destination.lng,date:local.slice(0,10).replaceAll('-',''),time:local.slice(11,19),type:'departure',numItineraries:'4'}).toString();
+ try{const res=await fetch(u.toString(),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(16000)});if(!res.ok)return {ok:false,reason:'HTTP_'+res.status};const j=await res.json(),routes=japanOptions(j,dep);return routes.length?{ok:true,routes}:{ok:false,reason:'ZERO_RESULTS'};}catch{return {ok:false,reason:'NETWORK_ERROR'}}
+}
+async function queryRoute(env,a,b,mode,depart){
+ if(mode!=='TRANSIT')return googleRouteRequest(env,a,b,mode,depart);
+ const japan=await japanRouteRequest(a,b,depart);if(japan.ok)return japan;
+ const google=await googleRouteRequest(env,a,b,mode,depart);
+ return google.ok?google:{...google,diagnostics:['Japan Transit: '+japan.reason,'Google Routes REST: '+google.reason+(google.detail?' · '+google.detail:'')]};
+}
+// Store only the chosen itinerary (not raw feeds/timetable datasets).
+function routeSnapshot(v){
+ if(!v||v.provider!==JAPAN_PROVIDER||!Array.isArray(v.segments)||!Array.isArray(v.steps)||!Number.isFinite(v.duration)||v.duration<=0||v.duration>86400000)return '';
+ const cleanPoint=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180?{lat:p.lat,lng:p.lng}:null;
+ const segments=v.segments.slice(0,60).map(s=>({path:Array.isArray(s.path)?s.path.slice(0,8000).map(cleanPoint).filter(Boolean):[],approximate:!!s.approximate,kind:str(s.kind,20),source:str(s.source,40)})).filter(s=>s.path.length>1);
+ const path=segments.flatMap(s=>s.path);if(path.length<2||path.length>8000)return '';
+ const r={provider:JAPAN_PROVIDER,segments,duration:v.duration,distance:Math.max(0,Math.min(3000000,Number(v.distance)||0)),description:str(v.description,800),fare:str(v.fare,100),departureTime:str(v.departureTime,40),arrivalTime:str(v.arrivalTime,40),firstBoardTime:str(v.firstBoardTime,40),steps:v.steps.slice(0,60).map(s=>({text:str(s.text,500),mode:str(s.mode,20),start:cleanPoint(s.start)})),transferCount:Math.max(0,Math.min(50,Number(v.transferCount)||0)),approximate:segments.some(s=>s.approximate),credits:Array.isArray(v.credits)?v.credits.slice(0,30).map(c=>str(c,240)):[],stale:!!v.stale,queriedAt:str(v.queriedAt,40)};
+ const json=JSON.stringify(r);return json.length<=350000?json:'';
+}
+
 const allowedOrigin='https://cndgusrla-cell.github.io';
 async function api(request,env) {
  const u=new URL(request.url),path=u.pathname.replace(/^\/api/,'').split('/').filter(Boolean),method=request.method;
@@ -87,7 +143,7 @@ async function api(request,env) {
  let depart='';if(mode==='TRANSIT'&&body.departure){const d=new Date(body.departure);if(!Number.isFinite(d.getTime()))msg('출발 시각 오류');depart=d.toISOString()}
  const bucket=Math.floor(now()/3600000);const q=await run('INSERT INTO route_usage(user_id,time_bucket,requests) VALUES(?,?,1) ON CONFLICT(user_id,time_bucket) DO UPDATE SET requests=requests+1 WHERE requests<40',user.id,bucket);if(q.meta.changes===0)return out({ok:false,reason:'RATE_LIMIT',detail:'시간당 서버 경로 조회 한도(40회)에 도달했습니다. 잠시 후 다시 시도하세요.'});
  await run('DELETE FROM route_usage WHERE time_bucket<?',bucket-48);
- return out(await googleRouteRequest(env,a,b,mode,depart));
+ return out(await queryRoute(env,a,b,mode,depart));
  }
  
  if(!path[2]&&method==='GET')return out({trip,items:await all('SELECT * FROM items WHERE trip_id=? ORDER BY day,time,position',tid),routes:await all('SELECT * FROM routes WHERE trip_id=?',tid),tasks:await all('SELECT * FROM tasks WHERE trip_id=? ORDER BY updated_at',tid),expenses:await all('SELECT * FROM expenses WHERE trip_id=? ORDER BY date,updated_at',tid),members:await all('SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE trip_id=? ORDER BY name',tid)});
@@ -105,7 +161,7 @@ async function api(request,env) {
  }
  if(path[2]==='routes'&&method==='DELETE'){await run('DELETE FROM routes WHERE trip_id=? AND from_id=? AND to_id=?',tid,path[3],path[4]);await touch();return out({ok:true})}
  if(path[2]==='routes'&&method==='POST'){
- const from=req(body.from_id,80),to=req(body.to_id,80),mode=req(body.mode,20),alt=int(body.alt||0,0,10);if(!['TRANSIT','WALKING','DRIVING'].includes(mode))msg('지원하지 않는 이동수단입니다.');const a=await first('SELECT * FROM items WHERE id=? AND trip_id=?',from,tid),b=await first('SELECT * FROM items WHERE id=? AND trip_id=?',to,tid);if(!a||!b||a.day!==b.day||from===to)msg('같은 날의 서로 다른 일정을 선택하세요.');const manual=int(body.manual_minutes||0,0,1440);const provider=manual?'manual':str(body.provider,80);await run('INSERT INTO routes(trip_id,from_id,to_id,mode,alt,departure,updated_at,manual_minutes,manual_notes,provider) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(trip_id,from_id,to_id) DO UPDATE SET mode=excluded.mode,alt=excluded.alt,departure=excluded.departure,updated_at=excluded.updated_at,manual_minutes=excluded.manual_minutes,manual_notes=excluded.manual_notes,provider=excluded.provider',tid,from,to,mode,alt,str(body.departure,40),now(),manual,str(body.manual_notes,1000),provider);await touch();return out({ok:true})
+ const from=req(body.from_id,80),to=req(body.to_id,80),mode=req(body.mode,20),alt=int(body.alt||0,0,10);if(!['TRANSIT','WALKING','DRIVING'].includes(mode))msg('지원하지 않는 이동수단입니다.');const a=await first('SELECT * FROM items WHERE id=? AND trip_id=?',from,tid),b=await first('SELECT * FROM items WHERE id=? AND trip_id=?',to,tid);if(!a||!b||a.day!==b.day||from===to)msg('같은 날의 서로 다른 일정을 선택하세요.');const manual=int(body.manual_minutes||0,0,1440);const provider=manual?'manual':str(body.provider,80);const snapshot=mode==='TRANSIT'&&provider===JAPAN_PROVIDER&&!manual?routeSnapshot(body.snapshot):'';await run('INSERT INTO routes(trip_id,from_id,to_id,mode,alt,departure,updated_at,manual_minutes,manual_notes,provider,transit_snapshot) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(trip_id,from_id,to_id) DO UPDATE SET mode=excluded.mode,alt=excluded.alt,departure=excluded.departure,updated_at=excluded.updated_at,manual_minutes=excluded.manual_minutes,manual_notes=excluded.manual_notes,provider=excluded.provider,transit_snapshot=excluded.transit_snapshot',tid,from,to,mode,alt,str(body.departure,40),now(),manual,str(body.manual_notes,1000),provider,snapshot);await touch();return out({ok:true})
  }
  if(path[2]==='tasks'){
  if(method==='POST'){await run('INSERT INTO tasks VALUES(?,?,?,?,?,?)',id(),tid,req(body.title,300),0,now(),user.name);await touch();return out({ok:true})}

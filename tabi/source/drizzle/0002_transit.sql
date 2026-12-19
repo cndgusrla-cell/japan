@@ -1,0 +1,1 @@
+ALTER TABLE routes ADD COLUMN transit_snapshot TEXT NOT NULL DEFAULT '';

@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../dist/server/index.js';
 const sqlite=new DatabaseSync(':memory:');
-sqlite.exec('PRAGMA foreign_keys=ON;'+readFileSync('drizzle/0000_initial.sql','utf8')+readFileSync('drizzle/0001_planning.sql','utf8'));
+sqlite.exec('PRAGMA foreign_keys=ON;'+readFileSync('drizzle/0000_initial.sql','utf8')+readFileSync('drizzle/0001_planning.sql','utf8')+readFileSync('drizzle/0002_transit.sql','utf8'));
 function prepared(sql,args=[]){return {bind(...a){return prepared(sql,a)},async first(){return sqlite.prepare(sql).get(...args)},async all(){return {results:sqlite.prepare(sql).all(...args)}},async run(){const r=sqlite.prepare(sql).run(...args);return {meta:{changes:r.changes}}}}}
 const DB={prepare:sql=>prepared(sql),async batch(q){sqlite.exec('BEGIN');try{const res=[];for(const v of q)res.push(await v.run());sqlite.exec('COMMIT');return res}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 const env={DB,ADMIN_INITIAL_PASSWORD:'TEST-ONLY-123',GOOGLE_MAPS_KEY:'test-only'};
@@ -35,11 +35,20 @@ await api(p+'/routes/'+i+'/'+j,'DELETE',undefined,member);assert.equal((await ap
 await api(p+'/routes','POST',{from_id:i,to_id:j,mode:'TRANSIT',alt:0,departure:'2027-01-05T09:45',provider:'Google Routes REST'},member);
 const query={origin:{lat:35.6812,lng:139.7671},destination:{lat:35.714,lng:139.777},mode:'TRANSIT',departure:'2027-01-05T09:45:00+09:00'};
 const originalFetch=globalThis.fetch;
-globalThis.fetch=async(url,opts)=>{assert.equal(url,'https://routes.googleapis.com/directions/v2:computeRoutes');assert.equal(opts.headers['X-Goog-Api-Key'],'test-only');assert.equal(JSON.parse(opts.body).travelMode,'TRANSIT');return new Response(JSON.stringify({routes:[{duration:'1200s',distanceMeters:4200,polyline:{encodedPolyline:'_p~iF~ps|U_ulLnnqC_mqNvxq'+'`@'},legs:[]}]}),{status:200})};
+globalThis.fetch=async(url,opts)=>{if(url.startsWith('https://api.transit.ls8h.com/'))return new Response(JSON.stringify({options:[]}),{status:200});assert.equal(url,'https://routes.googleapis.com/directions/v2:computeRoutes');assert.equal(opts.headers['X-Goog-Api-Key'],'test-only');assert.equal(JSON.parse(opts.body).travelMode,'TRANSIT');return new Response(JSON.stringify({routes:[{duration:'1200s',distanceMeters:4200,polyline:{encodedPolyline:'_p~iF~ps|U_ulLnnqC_mqNvxq'+'`@'},legs:[]}]}),{status:200})};
 const routeRes=await api(p+'/route-query','POST',query,member);assert.equal(routeRes.ok,true);assert.equal(routeRes.routes[0].duration,1200000);assert.equal(routeRes.routes[0].path.length,3);
 globalThis.fetch=async()=>new Response(JSON.stringify({error:{status:'PERMISSION_DENIED',message:'Routes API disabled',details:[{reason:'SERVICE_DISABLED'}]}}),{status:403});
 const denied=await api(p+'/route-query','POST',query,member);assert.equal(denied.ok,false);assert.equal(denied.reason,'SERVICE_DISABLED');
 await api('/trips/'+b+'/route-query','POST',query,member,403);
+// The provider's public route schema includes access/egress, transit legs and segmented geometry.
+const fixture={date:'20270105',timezone:'Asia/Tokyo',coverage:{feeds:[{feedId:'test-feed',name:'Test attribution',stale:false}]},options:[{journey:{departureSecs:35400,arrivalSecs:36600,accessWalkSecs:120,egressWalkSecs:60,legs:[{kind:'transit',routeName:'Test train',headsign:'Test terminus',feedIds:['test-feed'],from:{id:'a',name:'Station A'},to:{id:'b',name:'Station B'},departureSecs:35400,arrivalSecs:36540}]},map:{points:[{id:'a',lat:35.68,lon:139.77},{id:'b',lat:35.71,lon:139.77}],segments:[{kind:'walk',geometrySource:'estimatedWalk',polyline:[{lat:35.6812,lon:139.7671},{lat:35.68,lon:139.77}]},{kind:'transit',geometrySource:'gtfsShape',polyline:[{lat:35.68,lon:139.77},{lat:35.71,lon:139.77}]}]}}]};
+globalThis.fetch=async(url)=>{const u=new URL(url);assert.equal(u.host,'api.transit.ls8h.com');assert.equal(u.searchParams.get('date'),'20270105');assert.equal(u.searchParams.get('time'),'09:45:00');assert.equal(u.searchParams.get('from'),'geo:35.6812,139.7671');return new Response(JSON.stringify(fixture))};
+const japan=await api(p+'/route-query','POST',query,member);assert.equal(japan.ok,true);const chosen=japan.routes[0];assert.equal(chosen.provider,'Japan Transit');assert.equal(chosen.duration,1500000);assert.equal(chosen.arrivalTime,'2027-01-05T01:10:00.000Z');assert.equal(chosen.segments[0].approximate,true);assert.equal(chosen.segments[1].approximate,false);assert.deepEqual(chosen.credits,['Test attribution']);assert.equal(chosen.steps.length,3);
+await api(p+'/routes','POST',{from_id:i,to_id:j,mode:'TRANSIT',alt:0,departure:'2027-01-05T09:45',provider:'Japan Transit',snapshot:chosen},member);
+const savedJapan=(await api(p,'GET',undefined,admin)).routes[0];assert.equal(savedJapan.provider,'Japan Transit');assert.equal(JSON.parse(savedJapan.transit_snapshot).arrivalTime,chosen.arrivalTime);assert.equal(JSON.parse(savedJapan.transit_snapshot).segments.length,2);
+await api(p+'/routes','POST',{from_id:i,to_id:j,mode:'TRANSIT',alt:0,departure:'2027-01-05T09:45',provider:'Google Routes REST'},member);
+assert.equal((await api(p,'GET',undefined,admin)).routes[0].transit_snapshot,'');
+
 globalThis.fetch=originalFetch;
 
 await api(p+'/tasks','POST',{title:'여권'},member);

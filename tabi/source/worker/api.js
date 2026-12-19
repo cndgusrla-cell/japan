@@ -1,0 +1,95 @@
+const enc = new TextEncoder();
+const id = () => crypto.randomUUID();
+const now = () => Date.now();
+const hash = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(s))), b=>b.toString(16).padStart(2,'0')).join('');
+async function pwHash(p,s) {
+ const key = await crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveBits']);
+ return Array.from(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(s),iterations:100000},key,256)),b=>b.toString(16).padStart(2,'0')).join('');
+}
+const same = (a,b) => {if(a.length!==b.length)return false;let x=0;for(let i=0;i<a.length;i++) x|=a.charCodeAt(i)^b.charCodeAt(i);return x===0};
+const msg = (m,status=400) => {throw Object.assign(new Error(m),{status})};
+const str = (x,max=200) => String(x??'').trim().slice(0,max);
+const req = (x,max=200) => {let v=str(x,max);if(!v)msg('필수 항목을 입력하세요.');return v};
+const date = x => {if(!/^\d{4}-\d{2}-\d{2}$/.test(x)||!Number.isFinite(Date.parse(x)))msg('올바른 날짜를 입력하세요.');return x};
+const int=(v,min,max)=>{let x=Number(v);if(!Number.isInteger(x)||x<min||x>max)msg('수치의 범위를 확인하세요.');return x};
+const photoURL=x=>{let v=str(x,2000);if(v&&!/^https:\/\//i.test(v))msg('사진 URL은 HTTPS 주소만 가능합니다.');return v};
+const coord=(x,limit)=>{if(x===null||x===undefined||x==='')return null;let v=Number(x);if(!Number.isFinite(v)||Math.abs(v)>limit)msg('좌표가 올바르지 않습니다.');return v};
+const json=(x,status=200,headers={})=>new Response(JSON.stringify(x),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
+const allowedOrigin='https://cndgusrla-cell.github.io';
+async function api(request,env) {
+ const u=new URL(request.url),path=u.pathname.replace(/^\/api/,'').split('/').filter(Boolean),method=request.method;
+ const origin=request.headers.get('origin');
+ const cors=origin===allowedOrigin?{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'x-tabi-session,content-type','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Vary':'Origin'}:{};
+ if(method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+ const out=(x,s=200)=>json(x,s,cors);
+ if(origin&&origin!==allowedOrigin&&origin!==u.origin)return out({error:'허용되지 않은 출처입니다.'},403);
+ if(!env.DB)return out({error:'데이터베이스 연결이 아직 준비되지 않았습니다.'},503);
+ const db=env.DB, query=(sql,...args)=>db.prepare(sql).bind(...args), first=async(sql,...args)=>query(sql,...args).first(), all=async(sql,...args)=>(await query(sql,...args).all()).results, run=async(sql,...args)=>query(sql,...args).run();
+ try{
+ if(path[0]==='health')return out({ok:true,db:!!(await first('SELECT 1 AS ok'))});
+ const body=method==='POST'||method==='PUT'?await request.json():{};
+ if(path[0]==='login'&&method==='POST'){
+ const name=req(body.name,80),password=req(body.password,200),ip=request.headers.get('cf-connecting-ip')||'unknown';
+ const lock=await first('SELECT * FROM login_limits WHERE ip=?',ip);if(lock&&now()-lock.window_start<600000&&lock.attempts>=8)msg('로그인 시도가 너무 많습니다. 10분 뒤 다시 시도하세요.',429);
+ await run('INSERT INTO login_limits VALUES(?,1,?) ON CONFLICT(ip) DO UPDATE SET attempts=CASE WHEN window_start < ? THEN 1 ELSE attempts+1 END, window_start=CASE WHEN window_start < ? THEN excluded.window_start ELSE window_start END',ip,now(),now()-600000,now()-600000);
+ let user=await first('SELECT * FROM users WHERE name=?',name);
+ if(!user&&name==='김충현'&&env.ADMIN_INITIAL_PASSWORD&&same(password,env.ADMIN_INITIAL_PASSWORD)){
+ const salt=id();await run('INSERT OR IGNORE INTO users(id,name,salt,hash,role) VALUES(?,?,?,?,?)',id(),name,salt,await pwHash(password,salt),'admin');user=await first('SELECT * FROM users WHERE name=?',name);
+ }
+ if(!user||!same(await pwHash(password,user.salt),user.hash))msg('이름 또는 비밀번호가 맞지 않습니다.',401);
+ await run('DELETE FROM login_limits WHERE ip=?',ip);await run('DELETE FROM sessions WHERE expires<?',now());
+ const token=id()+id();await run('INSERT INTO sessions VALUES(?,?,?)',await hash(token),user.id,now()+7*86400000);
+ return out({token,user:{id:user.id,name:user.name,role:user.role}});
+ }
+ const token=request.headers.get('x-tabi-session')||'';if(!token)msg('로그인이 필요합니다.',401);
+ const user=await first('SELECT u.id,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?',await hash(token),now());if(!user)msg('로그인 시간이 만료되었습니다.',401);
+ const admin=()=>{if(user.role!=='admin')msg('관리자 권한이 필요합니다.',403)};
+ if(path[0]==='me')return out({user,mapsKey:env.GOOGLE_MAPS_KEY||''});
+ if(path[0]==='logout'&&method==='POST'){await run('DELETE FROM sessions WHERE token_hash=?',await hash(token));return out({ok:true})}
+ if(path[0]==='password'&&method==='POST'){
+ const curr=await first('SELECT * FROM users WHERE id=?',user.id); if(!same(await pwHash(req(body.old,200),curr.salt),curr.hash))msg('현재 비밀번호가 올바르지 않습니다.');
+ const p=req(body.password,200);if(p.length<6)msg('새 비밀번호는 6자리 이상으로 설정하세요.');
+ const salt=id();await db.batch([query('UPDATE users SET salt=?,hash=? WHERE id=?',salt,await pwHash(p,salt),user.id),query('DELETE FROM sessions WHERE user_id=? AND token_hash<>?',user.id,await hash(token))]);return out({ok:true});
+ }
+ if(path[0]==='users'){
+ admin();if(method==='GET')return out({users:await all('SELECT id,name,role,created_at FROM users ORDER BY name'),members:await all('SELECT * FROM members')});
+ if(method==='POST'){const name=req(body.name,80),password=req(body.password,200);if(password.length<6)msg('비밀번호는 6자리 이상으로 설정하세요.');if(await first('SELECT id FROM users WHERE name=?',name))msg('이미 등록된 이름입니다.');let uid=id(),salt=id();await run('INSERT INTO users(id,name,salt,hash) VALUES(?,?,?,?)',uid,name,salt,await pwHash(password,salt));return out({id:uid})}
+ if(method==='PUT'){const uid=path[1],p=req(body.password,200);if(p.length<6)msg('비밀번호는 6자리 이상이어야 합니다.');if(uid===user.id)msg('내 비밀번호 변경을 이용하세요.');const salt=id();await db.batch([query('UPDATE users SET salt=?,hash=? WHERE id=? AND role<>?',salt,await pwHash(p,salt),uid,'admin'),query('DELETE FROM sessions WHERE user_id=?',uid)]);return out({ok:true})}
+ if(method==='DELETE'){if(path[1]===user.id)msg('관리자는 삭제할 수 없습니다.');await run('DELETE FROM users WHERE id=? AND role<>?',path[1],'admin');return out({ok:true})}
+ }
+ if(path[0]!=='trips')msg('존재하지 않는 기능입니다.',404);
+ if(!path[1]){
+ if(method==='GET'){const sql=user.role==='admin'?'SELECT t.*, (SELECT COUNT(*) FROM members WHERE trip_id=t.id) AS member_count FROM trips t ORDER BY start_date':'SELECT t.*, (SELECT COUNT(*) FROM members WHERE trip_id=t.id) AS member_count FROM trips t JOIN members m ON t.id=m.trip_id WHERE m.user_id=? ORDER BY start_date';return out({trips:await all(sql,...(user.role==='admin'?[]:[user.id]))})}
+ if(method==='POST'){admin();const a=date(body.start_date),b=date(body.end_date);if(b<a||Date.parse(b)-Date.parse(a)>60*86400000)msg('여행은 최대 61일로 지정할 수 있습니다.');const tid=id();await run('INSERT INTO trips VALUES(?,?,?,?,?,?,?)',tid,req(body.name,100),req(body.city,100),a,b,str(body.description,1000),now());return out({id:tid})}
+ }
+ const tid=path[1];const trip=await first('SELECT * FROM trips WHERE id=?',tid);if(!trip)msg('여행을 찾을 수 없습니다.',404);
+ if(user.role!=='admin'&&!await first('SELECT user_id FROM members WHERE trip_id=? AND user_id=?',tid,user.id))msg('이 여행에 접근할 권한이 없습니다.',403);
+ const touch=()=>run('UPDATE trips SET updated_at=? WHERE id=?',now(),tid);
+ if(!path[2]&&method==='GET')return out({trip,items:await all('SELECT * FROM items WHERE trip_id=? ORDER BY day,time,position',tid),routes:await all('SELECT * FROM routes WHERE trip_id=?',tid),tasks:await all('SELECT * FROM tasks WHERE trip_id=? ORDER BY updated_at',tid),expenses:await all('SELECT * FROM expenses WHERE trip_id=? ORDER BY date,updated_at',tid),members:await all('SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE trip_id=? ORDER BY name',tid)});
+ if(!path[2]&&method==='PUT'){admin();const a=date(body.start_date),b=date(body.end_date);if(b<a||Date.parse(b)-Date.parse(a)>60*86400000)msg('여행 기간을 확인하세요.');const n=Math.round((Date.parse(b)-Date.parse(a))/86400000)+1;if(await first('SELECT id FROM items WHERE trip_id=? AND day>?',tid,n))msg('기간을 줄이기 전에 범위를 벗어난 일정을 이동하세요.');await run('UPDATE trips SET name=?,city=?,start_date=?,end_date=?,description=?,updated_at=? WHERE id=?',req(body.name,100),req(body.city,100),a,b,str(body.description,1000),now(),tid);return out({ok:true})}
+ if(!path[2]&&method==='DELETE'){admin();await run('DELETE FROM trips WHERE id=?',tid);return out({ok:true})}
+ if(path[2]==='members'&&method==='PUT'){admin();const uid=req(body.user_id,80);if(body.assigned){if(!await first('SELECT id FROM users WHERE id=?',uid))msg('사용자를 찾을 수 없습니다.');await run('INSERT OR IGNORE INTO members VALUES(?,?)',tid,uid)}else await run('DELETE FROM members WHERE trip_id=? AND user_id=?',tid,uid);await touch();return out({ok:true})}
+ if(path[2]==='items'){
+ const iid=path[3];if(method==='DELETE'){const it=await first('SELECT id FROM items WHERE id=? AND trip_id=?',iid,tid);if(!it)msg('일정이 없습니다.',404);await db.batch([query('DELETE FROM routes WHERE trip_id=? AND (from_id=? OR to_id=?)',tid,iid,iid),query('DELETE FROM items WHERE id=? AND trip_id=?',iid,tid)]);await touch();return out({ok:true})}
+ if(method==='POST'||method==='PUT'){const day=int(body.day,1,Math.round((Date.parse(trip.end_date)-Date.parse(trip.start_date))/86400000)+1), time=str(body.time,5);if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))msg('시간을 확인하세요.');const lat=coord(body.lat,90),lng=coord(body.lng,180);if((lat===null)!==(lng===null))msg('위도와 경도를 함께 입력하세요.');const vals=[day,time,req(body.title,150),str(body.category,30)||'기타',str(body.notes,3000),str(body.address,300),str(body.place_id,300),lat,lng,photoURL(body.photo),int(body.cost||0,0,100000000),int(body.position||0,-100000,100000),now(),user.name];
+ if(method==='POST'){let newId=id();await run('INSERT INTO items(id,trip_id,day,time,title,category,notes,address,place_id,lat,lng,photo,cost,position,updated_at,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',newId,tid,...vals);await touch();return out({id:newId})}
+ const prev=await first('SELECT * FROM items WHERE id=? AND trip_id=?',iid,tid);if(!prev)msg('일정이 없습니다.',404);if(Number(body.updated_at)!==prev.updated_at)msg('다른 팀원이 먼저 수정했습니다. 새로고침 후 다시 편집하세요.',409);
+ const updated=await run('UPDATE items SET day=?,time=?,title=?,category=?,notes=?,address=?,place_id=?,lat=?,lng=?,photo=?,cost=?,position=?,updated_at=?,updated_by=? WHERE id=? AND trip_id=? AND updated_at=?',...vals,iid,tid,prev.updated_at);if(updated.meta.changes!==1)msg('다른 팀원이 먼저 수정했습니다.',409);
+ if(prev.lat!==lat||prev.lng!==lng||prev.day!==day||prev.time!==time)await run('DELETE FROM routes WHERE trip_id=? AND (from_id=? OR to_id=?)',tid,iid,iid);await touch();return out({ok:true})
+ }
+ }
+ if(path[2]==='routes'&&method==='POST'){
+ const from=req(body.from_id,80),to=req(body.to_id,80),mode=req(body.mode,20),alt=int(body.alt||0,0,10);if(!['TRANSIT','WALKING','DRIVING'].includes(mode))msg('지원하지 않는 이동수단입니다.');const a=await first('SELECT * FROM items WHERE id=? AND trip_id=?',from,tid),b=await first('SELECT * FROM items WHERE id=? AND trip_id=?',to,tid);if(!a||!b||a.day!==b.day||from===to)msg('같은 날의 서로 다른 일정을 선택하세요.');await run('INSERT INTO routes VALUES(?,?,?,?,?,?,?) ON CONFLICT(trip_id,from_id,to_id) DO UPDATE SET mode=excluded.mode, alt=excluded.alt,departure=excluded.departure,updated_at=excluded.updated_at',tid,from,to,mode,alt,str(body.departure,40),now());await touch();return out({ok:true})
+ }
+ if(path[2]==='tasks'){
+ if(method==='POST'){await run('INSERT INTO tasks VALUES(?,?,?,?,?,?)',id(),tid,req(body.title,300),0,now(),user.name);await touch();return out({ok:true})}
+ if(method==='PUT'){await run('UPDATE tasks SET done=?,updated_at=?,updated_by=? WHERE id=? AND trip_id=?',body.done?1:0,now(),user.name,path[3],tid);await touch();return out({ok:true})}
+ if(method==='DELETE'){await run('DELETE FROM tasks WHERE id=? AND trip_id=?',path[3],tid);await touch();return out({ok:true})}
+ }
+ if(path[2]==='expenses'){
+ if(method==='POST'){await run('INSERT INTO expenses VALUES(?,?,?,?,?,?,?)',id(),tid,req(body.title,200),int(body.amount,1,100000000),req(body.payer,80),date(body.date),now());await touch();return out({ok:true})}
+ if(method==='DELETE'){await run('DELETE FROM expenses WHERE id=? AND trip_id=?',path[3],tid);await touch();return out({ok:true})}
+ }
+ msg('존재하지 않는 기능입니다.',404);
+ }catch(e){return out({error:e.status?e.message:'서버 처리 중 오류가 발생했습니다. 잠시 후 다시 시도하세요.'},e.status||500)}
+}

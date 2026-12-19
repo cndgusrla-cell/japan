@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#143c38">
+<meta name="description" content="일본 여행 팀 공동 일정과 지도 플래너">
+<title>Tabi — 일본 여행 플래너</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="auth" class="auth">
+ <div class="auth-art">
+  <div class="auth-brand"><span class="brand-mark">旅</span><span>tabi<span class="small-dot">.</span></span></div>
+  <div class="auth-landscape"><div class="sun"></div><div class="fuji"></div><div class="mountain"></div><div class="wave w1"></div><div class="wave w2"></div><div class="torii"><i></i><b></b></div></div>
+  <div class="auth-caption"><span>日本への旅</span><h1>함께 계획하고,<br>가볍게 떠나요.</h1><p>팀별 일정과 지도, 여행의 모든 순간을 한곳에.</p></div>
+ </div>
+ <div class="auth-side">
+ <div class="login-card">
+  <div class="mobile-brand"><span class="brand-mark">旅</span> tabi<span class="small-dot">.</span></div>
+  <p class="eyebrow">TRAVEL TOGETHER</p><h1>여행을 시작해요.</h1><p class="muted">관리자가 등록한 계정으로 로그인하세요.</p>
+  <form id="loginForm"><label>이름<input name="name" autocomplete="username" placeholder="이름을 입력하세요" required></label><label>비밀번호<input name="password" type="password" autocomplete="current-password" placeholder="비밀번호를 입력하세요" required></label><p id="loginError" class="error" role="alert"></p><button class="primary wide" type="submit">로그인</button></form>
+  <div class="login-foot">등록된 여행 팀만 접근할 수 있습니다.</div>
+ </div></div>
+</div>
+<div id="app" hidden>
+ <header class="topbar"><button class="brand" id="homeBtn"><span class="brand-mark">旅</span> tabi<span class="small-dot">.</span></button><div class="top-divider"></div><button class="trip-switch" id="tripSwitch"><span id="topTrip">내 여행</span><span class="chev">⌄</span></button><span class="top-spacer"></span><span class="sync-label" id="sync"><i></i> 연결 중</span><button class="icon-btn desktop" id="refreshBtn" title="새로고침" aria-label="새로고침">↻</button><button class="profile" id="profileBtn"><span id="avatar">김</span><span id="profileName"></span><span class="chev">⌄</span></button></header>
+ <section id="home" class="home"><div class="home-banner"><div><p class="eyebrow pale">MY TRIPS · 일본</p><h1 id="welcome">어디로 떠나시나요?</h1><p>여행 팀을 선택하고 함께 계획을 시작하세요.</p></div><span class="banner-sun">旅</span></div><div class="home-head"><div><h2>나의 여행</h2><p class="muted" id="homeCount"></p></div><button id="newTrip" class="primary">＋ 여행 만들기</button></div><div id="tripGrid" class="trip-grid"></div><button class="secondary" id="manageUsersHome">팀원 관리</button></section>
+ <main id="workspace" hidden>
+  <div class="workspace-head"><div class="trip-title"><div class="trip-title-line"><h1 id="tripName"></h1><button id="editTrip" class="tiny-btn" title="여행 설정">⚙</button></div><p id="tripMeta" class="muted"></p></div><div class="head-actions"><button class="secondary" id="memberBtn"><span>♙</span> <span id="memberCount">팀원</span></button><button id="addTop" class="primary">＋ 일정 추가</button></div></div>
+  <div class="workspace-tabs" id="desktopTabs"><button data-view="plan" class="active">일정 · 지도</button><button data-view="tasks">준비물</button><button data-view="expenses">경비</button></div>
+  <div id="planView" class="plan-layout">
+   <aside class="schedule-pane" id="schedulePane">
+    <div class="schedule-top"><div class="section-title"><h2>여행 일정</h2><span id="scheduleCount" class="count"></span></div><div id="days" class="days"></div><div class="schedule-actions"><button id="addPlace" class="primary small">＋ 장소 추가</button><button id="showRoutes" class="secondary small">저장 경로 표시</button></div></div>
+    <div id="timeline" class="timeline"></div>
+   </aside>
+   <section id="mapPane" class="map-pane">
+    <div id="map" aria-label="여행 지도"></div>
+    <div id="mapStatus" class="map-status">지도 연결 준비 중</div>
+    <div class="map-search"><button id="mapSearchBtn" class="map-search-btn">⌕ <span>일본 내 장소 검색</span><span class="kbd">검색</span></button></div>
+    <div class="map-controls"><button id="gpsBtn" title="현재 위치" aria-label="현재 위치">◎</button><button id="headingBtn" title="방위" aria-label="방위 북쪽 정렬"><span id="headingArrow">▲</span><small>N</small></button><button id="streetBtn" title="로드뷰" aria-label="로드뷰">♟</button><button id="fitBtn" title="일정 장소 전체 보기" aria-label="일정 장소 전체 보기">⊞</button></div>
+    <div class="map-legend" id="legend"></div>
+    <div id="mapPlace" class="map-place" hidden></div>
+    <div id="navCard" class="nav-card" hidden><div class="nav-card-head"><div><span class="eyebrow">NAVIGATION</span><h3 id="navTarget"></h3></div><button id="stopNav" class="secondary small">종료</button></div><div class="nav-stats"><div><b id="navEta">–</b><small>예상 도착</small></div><div><b id="navDistance">–</b><small>남은 거리</small></div><div><b id="navHeading">–</b><small>진행 방향</small></div></div><p id="navInstruction"></p><div class="nav-steps" id="navSteps"></div><div class="row-actions"><button id="navStreet" class="secondary">로드뷰</button><button id="navGoogle" class="primary">Google 지도 길안내</button></div></div>
+    <div id="streetPanel" class="street-panel" hidden><div class="street-head"><strong>로드뷰</strong><button id="closeStreet" class="secondary small">닫기</button></div><div id="panorama"></div><p id="streetStatus"></p></div>
+   </section>
+  </div>
+  <section id="tasksView" class="subview" hidden><div class="section-title"><div><h2>여행 준비물</h2><p class="muted">팀원들과 준비 상황을 공유하세요.</p></div><span id="taskProgress" class="badge"></span></div><form class="inline-form" id="taskForm"><input name="title" placeholder="여권, eSIM, 교통패스…" required><button class="primary">추가</button></form><div id="taskList"></div></section>
+  <section id="expensesView" class="subview" hidden><div class="section-title"><div><h2>여행 경비</h2><p class="muted">예산은 일본 엔(¥) 기준으로 기록합니다.</p></div></div><div class="expense-totals"><div><small>일정 예상 비용</small><strong id="budgetTotal">¥0</strong></div><div><small>실제 지출 합계</small><strong id="expenseTotal">¥0</strong></div></div><form class="expense-form" id="expenseForm"><label>항목<input name="title" placeholder="식사, 교통, 숙박…" required></label><label>금액 (엔)<input name="amount" type="number" min="1" required placeholder="0"></label><label>결제자<input name="payer" required></label><label>날짜<input name="date" type="date" required></label><button class="primary">경비 추가</button></form><div id="expenseList"></div><h3>결제자별 합계</h3><div id="payerList"></div></section>
+ </main>
+ <nav class="mobile-nav" id="mobileNav"><button data-mobile="home"><span>⌂</span>여행</button><button data-mobile="schedule" class="active"><span>▤</span>일정</button><button data-mobile="map"><span>⌖</span>지도</button><button data-mobile="tasks"><span>☑</span>준비물</button><button data-mobile="expenses"><span>¥</span>경비</button></nav>
+</div>
+<div id="modalBackdrop" class="modal-backdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><header><h2 id="modalTitle"></h2><button id="modalClose" class="close" aria-label="닫기">×</button></header><div id="modalBody"></div></section></div>
+<script>/*__CLIENT__*/</script>
+</body>
+</html>

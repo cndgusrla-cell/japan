@@ -122,6 +122,32 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(prefers-reduced-motion:reduce){.photo-loading{animation:none}}
 
 .photo-vicinity{display:block;font-weight:700;font-size:11px;text-align:left;color:var(--ink,#242429);line-height:1.4}
+
+/* Mobile app shell: only the content area scrolls. Keeping the header and nav
+   outside the scroll container avoids disappearing/overlapping sticky layers
+   when iOS Safari updates its visible viewport while scrolling. */
+@media screen and (max-width:700px){
+ #app{position:fixed;inset:0 0 auto;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;min-width:0;background:var(--bg)}
+ #app>.topbar{position:relative;top:auto;flex:0 0 auto;height:calc(56px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);z-index:20;background:#fff}
+ #app>#home,#app>#workspace{flex:1 1 0;min-height:0;min-width:0;width:100%;max-width:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain}
+ #app>#home{padding-bottom:24px}
+ #app>.mobile-nav{position:relative;inset:auto;flex:0 0 auto;height:calc(var(--nav-h) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);z-index:24}
+ #workspace .schedule-pane{overflow:visible;padding-bottom:0}
+ #workspace .schedule-top{position:sticky;top:0;z-index:8;background:#fff}
+ #workspace .mobile-schedule .map-pane{scroll-margin-top:12px}
+ #workspace .subview{padding-bottom:24px}
+ #workspace.mobile-map-workspace{display:flex;flex-direction:column;overflow:hidden}
+ #workspace.mobile-map-workspace>.workspace-head{flex:0 0 auto}
+ #workspace.mobile-map-workspace>.mobile-map{display:flex;flex:1 1 0;min-height:0;height:auto;flex-direction:column}
+ #workspace.mobile-map-workspace .map-pane{flex:1 1 0;min-height:0;height:100%;margin:0}
+ /* A focused card should remain under the sticky schedule controls. */
+ #workspace .place-card{scroll-margin-block:125px 16px}
+}
+/* On a very short (e.g. landscape) mobile screen, let the filters scroll
+   with the itinerary instead of filling the entire available content area. */
+@media screen and (max-width:700px) and (max-height:450px){
+ #workspace .schedule-top{position:relative;top:auto}
+}
 </style>
 </head>
 <body>
@@ -211,11 +237,11 @@ async function loginApp(){const me=await api('/me');user=me.user;mapsKey=me.maps
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('loginError').textContent='';try{const res=await api('/login','POST',formObj(e.target));token=res.token;sessionStorage.setItem('tabiToken',token);e.target.reset();await loginApp()}catch(e){$('loginError').textContent=e.message}finally{b.disabled=false}});
 async function quietSync(){if(!user||document.hidden||!$('modalBackdrop').hidden)return;try{if(data&&view!=='home'){let t=await api(path());if(data&&t.trip.id===data.trip.id&&t.trip.updated_at!==data.trip.updated_at){data=t;renderWorkspace(false)}}else{await loadTrips();renderHome()}sync('동기화됨')}catch(e){sync('연결 확인',true);if(e.status===403&&data){data=null;await showHome()}}}
 async function loadTrips(){trips=(await api('/trips')).trips;sync('동기화됨')}
-async function showHome(){stopNavigation();data=null;view='home';$('home').hidden=false;$('workspace').hidden=true;$('topTrip').textContent='내 여행';await loadTrips();renderHome();setMobileActive('home')}
+async function showHome(){stopNavigation();data=null;view='home';$('home').hidden=false;$('workspace').hidden=true;$('home').scrollTop=0;$('topTrip').textContent='내 여행';await loadTrips();renderHome();setMobileActive('home')}
 function renderHome(){$('homeCount').textContent=trips.length+'개의 여행';$('tripGrid').innerHTML=trips.length?trips.map(t=>'<button class="trip-card" data-trip="'+esc(t.id)+'"><div class="trip-cover"><span class="jp-flag" aria-hidden="true"></span><strong>'+esc(t.city)+'</strong></div><div class="trip-card-body"><h3>'+esc(t.name)+'</h3><small>'+esc(t.start_date)+' – '+esc(t.end_date)+'</small><small>팀원 '+t.member_count+'명'+(t.description?' · '+esc(t.description):'')+'</small></div></button>').join(''):empty('등록된 여행 없음',user.role==='admin'?'새 여행을 추가하세요.':'관리자에게 팀 배정을 요청하세요.');$$('[data-trip]').forEach(b=>b.onclick=()=>action(()=>openTrip(b.dataset.trip),b))}
-async function openTrip(id){stopNavigation();const t=await api('/trips/'+id);data=t;savedLoadedTrip='';day=initialDay();filterText='';filterCategory='';$('filterInput').value='';$('filterCategory').value='';view='plan';mobile='schedule';routeCache.clear();clearMap();$('home').hidden=true;$('workspace').hidden=false;$('topTrip').textContent=t.trip.name;$('editTrip').hidden=user.role!=='admin';renderWorkspace(false);setView('plan','schedule');await initMap();renderMap(true);}
+async function openTrip(id){stopNavigation();const t=await api('/trips/'+id);data=t;savedLoadedTrip='';day=initialDay();filterText='';filterCategory='';$('filterInput').value='';$('filterCategory').value='';view='plan';mobile='schedule';routeCache.clear();clearMap();$('home').hidden=true;$('workspace').hidden=false;$('workspace').scrollTop=0;$('topTrip').textContent=t.trip.name;$('editTrip').hidden=user.role!=='admin';renderWorkspace(false);setView('plan','schedule');await initMap();renderMap(true);}
 function setMobileActive(v){$$('[data-mobile]').forEach(b=>b.classList.toggle('active',b.dataset.mobile===v))}
-function setView(v,m='schedule'){if(!data)return;view=v;mobile=m;$('home').hidden=true;$('workspace').hidden=false;$('planView').hidden=v!=='plan';$('tasksView').hidden=v!=='tasks';$('expensesView').hidden=v!=='expenses';$$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('planView').classList.toggle('mobile-map',m==='map');$('planView').classList.toggle('mobile-schedule',m!=='map');setMobileActive(v==='plan'?m:v);if(v==='plan'){if(mapReady){map.setOptions({gestureHandling:compactMap()?'cooperative':'greedy',zoomControl:!compactMap()});google.maps.event.trigger(map,'resize');if(nav&&currentGPS)map.setCenter(currentGPS);else renderMap(true)}else initMap().then(()=>{if(view==='plan')renderMap(true)});if(data.routes.length&&savedLoadedTrip!==data.trip.id){savedLoadedTrip=data.trip.id;restoreRoutes().catch(()=>{})}}if(v==='tasks')renderTasks();if(v==='expenses')renderExpenses()}
+function setView(v,m='schedule'){if(!data)return;const viewChanged=view!==v||mobile!==m;view=v;mobile=m;$('home').hidden=true;$('workspace').hidden=false;$('planView').hidden=v!=='plan';$('tasksView').hidden=v!=='tasks';$('expensesView').hidden=v!=='expenses';$$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('planView').classList.toggle('mobile-map',m==='map');$('planView').classList.toggle('mobile-schedule',m!=='map');$('workspace').classList.toggle('mobile-map-workspace',v==='plan'&&m==='map');if(viewChanged)$('workspace').scrollTop=0;setMobileActive(v==='plan'?m:v);if(v==='plan'){if(mapReady){map.setOptions({gestureHandling:compactMap()?'cooperative':'greedy',zoomControl:!compactMap()});google.maps.event.trigger(map,'resize');if(nav&&currentGPS)map.setCenter(currentGPS);else renderMap(true)}else initMap().then(()=>{if(view==='plan')renderMap(true)});if(data.routes.length&&savedLoadedTrip!==data.trip.id){savedLoadedTrip=data.trip.id;restoreRoutes().catch(()=>{})}}if(v==='tasks')renderTasks();if(v==='expenses')renderExpenses()}
 $$('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
 $$('[data-mobile]').forEach(b=>b.onclick=()=>{const m=b.dataset.mobile;if(m==='home')action(showHome,b);else if(!data)toast('먼저 여행을 선택하세요.');else setView(m==='schedule'||m==='map'?'plan':m,m)});
 function renderWorkspace(fit=false){if(!data)return;const t=data.trip;$('tripName').textContent=t.name;$('topTrip').textContent=t.name;$('tripMeta').textContent=t.city+' · '+t.start_date+' ~ '+t.end_date+' · '+dayCount()+'일';$('memberCount').textContent='팀원 '+data.members.length+'명';renderDays();renderTimeline();renderTasks();renderExpenses();if(mapReady)renderMap(fit)}

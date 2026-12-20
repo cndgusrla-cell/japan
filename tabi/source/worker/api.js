@@ -123,6 +123,46 @@ async function placePhotoRequest(env,item,index=0){
  return {ok:true,url:media.photoUri,authors:(photo.authorAttributions||[]).map(a=>({name:str(a.displayName,200),uri:/^https:\/\//i.test(a.uri||'')?a.uri:''})).filter(a=>a.name),provider:'Google Maps',nearbyName,more:photos.length>index+1};
  }catch(e){return {ok:false,reason:'PHOTO_SERVICE_UNAVAILABLE'}}
 }
+const PREP_TASKS=[
+ ['출입국','여권 원본 및 유효기간 확인','여행 기간과 체류 자격 확인. 여권 번호가 담긴 사진은 불필요하게 공유하지 않기.'],
+ ['출입국','왕복 항공권·탑승 시간 및 터미널 확인','항공사 앱/메일 확인, 귀국편 터미널도 별도 확인.'],
+ ['출입국','숙소 주소·연락처 및 예약 확인','일본어 주소를 오프라인에서도 확인할 수 있도록 저장.'],
+ ['출입국','Visit Japan Web 등록 또는 현장 신고 준비','선택 사항. 입국·세관 절차용 QR은 공식 사이트에서 확인.'],
+ ['출입국','여행자보험 가입 여부 확인','증권과 긴급 연락처를 저장.'],
+ ['결제·교통','일본 엔화 현금 준비','작은 가게, 현금 충전 및 비상용.'],
+ ['결제·교통','해외 결제 카드 및 수수료 확인','해외 결제 차단 해제, 예비 카드 준비.'],
+ ['결제·교통','Apple Wallet Suica/PASMO 또는 실물 IC카드','아이폰 지갑에 일본 교통카드 추가·충전 테스트. 일반 Apple Pay 카드 태그와 다름.'],
+ ['결제·교통','공항 왕복 교통편 결정','특급열차·리무진 버스는 별도 티켓을 확인.'],
+ ['결제·교통','현지 대중교통 동선 및 마지막 열차 확인','일정의 경로 검색과 운행일 시간표를 확인.'],
+ ['통신·전자기기','eSIM·유심 또는 로밍 준비','데이터 개통 방법과 사용 기간 확인.'],
+ ['통신·전자기기','휴대폰 및 충전기·충전 케이블','휴대폰 충전과 긴급 연락용.'],
+ ['통신·전자기기','110V A형 돼지코·전압 확인','일본은 100V, 플러그 A형이 일반적. 기기의 지원 전압 확인.'],
+ ['통신·전자기기','보조배터리·기내 반입 규정 확인','위탁 금지 및 항공사별 배터리 규정 확인.'],
+ ['통신·전자기기','Google 지도·번역 앱 오프라인 저장','일본어 번역과 숙소 주변 지도 저장.'],
+ ['통신·전자기기','예약·교통 QR/티켓 오프라인 저장','인터넷 없이도 열 수 있도록 원본 앱/파일 준비.'],
+ ['짐·생활','계절에 맞는 옷·속옷·양말','날씨 확인 후 준비. 겨울에는 외투·보온용품.'],
+ ['짐·생활','편한 신발·접이식 우산','도보 이동과 갑작스러운 비 대비.'],
+ ['짐·생활','세면도구·화장품·개인 위생용품','기내 액체류 반입 규정 확인.'],
+ ['짐·생활','상비약·개인 복용약','일본 반입 규정 및 필요한 처방 증빙 확인.'],
+ ['짐·생활','캐리어·가방·짐 잠금 및 네임택','수하물 크기와 무게, 항공사 규정 확인.'],
+ ['짐·생활','휴지·물티슈·손소독제','이동 중 사용할 소형 휴대용품.'],
+ ['출발 전','여권·휴대폰·지갑 최종 확인','원본 여권과 필수 물품은 몸에 지니기.'],
+ ['출발 전','공항 이동 및 체크인 계획 확인','항공사 안내에 맞춰 탑승 수속 시간 잡기.'],
+ ['출발 전','비상 연락처·숙소 주소 저장','동행자 연락처 및 일본 긴급번호 확인.'],
+ ['출발 전','예약 취소·변경 정책 확인','예약 기한 및 날짜·이름 오류 점검.']
+];
+function reservationDrafts(items,trip){
+ const d=day=>new Date(Date.parse(trip.start_date)+(day-1)*86400000).toISOString().slice(0,10);
+ const drafts=[['항공권 · 왕복','항공',trip.start_date,'','항공사 예약 내역·탑승 안내 확인.',''],['숙소','숙소',trip.start_date,'','숙소 예약 확인서 및 체크인 정보.',''],['공항 이동편 · 왕복','교통',trip.start_date,'','특급/버스 선택 시 좌석 예약 확인. 일반열차 이용 시 해당 없음으로 변경.',''],['여행자보험','보험',trip.start_date,'','증권·긴급 연락처 확인.','']];
+ for(const i of items){const t=i.title;
+ if(/디즈니랜드|디즈니씨/i.test(t))drafts.push([t,'입장권',d(i.day),'https://www.tokyodisneyresort.jp/en/tdl/ticket/usage','티켓 유형·입장 시각 확인. QR은 방문일에만 표시될 수 있어 공식 앱 확인.',i.id]);
+ else if(/도쿄타워.*전망대|씨캔들|스카이트리|teamlab|팀랩/i.test(t))drafts.push([t,'입장권',d(i.day),'','전망대·입장 시간 및 예약 필요 여부 확인.',i.id]);
+ }
+ return drafts;
+}
+const validBookingStatus=x=>{if(!['pending','booked','not_needed'].includes(x))msg('예약 상태를 확인하세요.');return x};
+function reservationLink(x){const s=str(x,2500);if(!s)return '';try{const u=new URL(s);if(u.protocol!=='https:'||u.username||u.password)throw Error();return u.href}catch{msg('HTTPS 링크를 입력하세요.')}} 
+const bookingKey=(tid,rid,fid)=>'reservation/'+tid+'/'+rid+'/'+fid;
 async function api(request,env) {
  const u=new URL(request.url),path=u.pathname.replace(/^\/api/,'').split('/').filter(Boolean),method=request.method;
  const origin=request.headers.get('origin');
@@ -182,9 +222,9 @@ async function api(request,env) {
  return out(await queryRoute(env,a,b,mode,depart));
  }
  
- if(!path[2]&&method==='GET')return out({trip,items:await all('SELECT * FROM items WHERE trip_id=? ORDER BY day,time,position',tid),routes:await all('SELECT * FROM routes WHERE trip_id=?',tid),tasks:await all('SELECT * FROM tasks WHERE trip_id=? ORDER BY updated_at',tid),expenses:await all('SELECT * FROM expenses WHERE trip_id=? ORDER BY date,updated_at',tid),members:await all('SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE trip_id=? ORDER BY name',tid)});
+ if(!path[2]&&method==='GET')return out({trip,items:await all('SELECT * FROM items WHERE trip_id=? ORDER BY day,time,position',tid),routes:await all('SELECT * FROM routes WHERE trip_id=?',tid),tasks:await all('SELECT * FROM tasks WHERE trip_id=? ORDER BY updated_at',tid),prep_initialized:!!(await first('SELECT trip_id FROM prep_settings WHERE trip_id=?',tid)),reservations:await all('SELECT * FROM reservations WHERE trip_id=? ORDER BY visit_date,updated_at',tid),reservation_files:await all('SELECT * FROM reservation_files WHERE trip_id=? ORDER BY created_at',tid),expenses:await all('SELECT * FROM expenses WHERE trip_id=? ORDER BY date,updated_at',tid),members:await all('SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE trip_id=? ORDER BY name',tid)});
  if(!path[2]&&method==='PUT'){admin();const a=date(body.start_date),b=date(body.end_date);if(b<a||Date.parse(b)-Date.parse(a)>60*86400000)msg('여행 기간을 확인하세요.');const n=Math.round((Date.parse(b)-Date.parse(a))/86400000)+1;if(await first('SELECT id FROM items WHERE trip_id=? AND day>?',tid,n))msg('기간을 줄이기 전에 범위를 벗어난 일정을 이동하세요.');await run('UPDATE trips SET name=?,city=?,start_date=?,end_date=?,description=?,updated_at=? WHERE id=?',req(body.name,100),req(body.city,100),a,b,str(body.description,1000),now(),tid);return out({ok:true})}
- if(!path[2]&&method==='DELETE'){admin();await run('DELETE FROM trips WHERE id=?',tid);return out({ok:true})}
+ if(!path[2]&&method==='DELETE'){admin();if(env.BUCKET){const files=await all('SELECT id,reservation_id FROM reservation_files WHERE trip_id=?',tid);for(const f of files)await env.BUCKET.delete(bookingKey(tid,f.reservation_id,f.id))}await run('DELETE FROM trips WHERE id=?',tid);return out({ok:true})}
  if(path[2]==='members'&&method==='PUT'){admin();const uid=req(body.user_id,80);if(body.assigned){if(!await first('SELECT id FROM users WHERE id=?',uid))msg('사용자를 찾을 수 없습니다.');await run('INSERT OR IGNORE INTO members VALUES(?,?)',tid,uid)}else await run('DELETE FROM members WHERE trip_id=? AND user_id=?',tid,uid);await touch();return out({ok:true})}
  if(path[2]==='items'&&path[3]&&path[4]==='photo'&&method==='GET'){
  const item=await first('SELECT * FROM items WHERE id=? AND trip_id=?',path[3],tid);if(!item)msg('일정이 없습니다.',404);
@@ -203,8 +243,38 @@ async function api(request,env) {
  if(path[2]==='routes'&&method==='POST'){
  const from=req(body.from_id,80),to=req(body.to_id,80),mode=req(body.mode,20),alt=int(body.alt||0,0,10);if(!['TRANSIT','WALKING','DRIVING'].includes(mode))msg('지원하지 않는 이동수단입니다.');const a=await first('SELECT * FROM items WHERE id=? AND trip_id=?',from,tid),b=await first('SELECT * FROM items WHERE id=? AND trip_id=?',to,tid);if(!a||!b||a.day!==b.day||from===to)msg('같은 날의 서로 다른 일정을 선택하세요.');const manual=int(body.manual_minutes||0,0,1440);const provider=manual?'manual':str(body.provider,80);const snapshot=mode==='TRANSIT'&&provider===JAPAN_PROVIDER&&!manual?routeSnapshot(body.snapshot):'';const share=mode==='TRANSIT'?googleShareURL(body.google_share_url):'';const shareNote=share?str(body.google_share_note,500):'';if(provider==='Google Maps link'&&!share)msg('공유 링크가 필요합니다.');if(share&&provider===JAPAN_PROVIDER&&!snapshot)msg('지도에 표시할 경로가 필요합니다.');await run('INSERT INTO routes(trip_id,from_id,to_id,mode,alt,departure,updated_at,manual_minutes,manual_notes,provider,transit_snapshot,google_share_url,google_share_note) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(trip_id,from_id,to_id) DO UPDATE SET mode=excluded.mode,alt=excluded.alt,departure=excluded.departure,updated_at=excluded.updated_at,manual_minutes=excluded.manual_minutes,manual_notes=excluded.manual_notes,provider=excluded.provider,transit_snapshot=excluded.transit_snapshot,google_share_url=excluded.google_share_url,google_share_note=excluded.google_share_note',tid,from,to,mode,alt,str(body.departure,40),now(),manual,str(body.manual_notes,1000),provider,snapshot,share,shareNote);await touch();return out({ok:true})
  }
+ if(path[2]==='prep-init'&&method==='POST'){
+ if(await first('SELECT trip_id FROM prep_settings WHERE trip_id=?',tid))return out({ok:true});
+ const items=await all('SELECT * FROM items WHERE trip_id=?',tid),t=now(),q=[];
+ const tasks=[...PREP_TASKS];if(items.some(i=>/디즈니/.test(i.title)))tasks.push(['결제·교통','Tokyo Disney Resort 공식 앱 및 티켓 등록','공식 앱 다운로드·로그인·QR 확인. 입장권/예약은 예약 탭에서 관리.']);
+ if(items.some(i=>/가마쿠라|에노시마/.test(i.title)))tasks.push(['결제·교통','가마쿠라·에노시마 JR·에노덴 경로 확인','JR/에노덴 IC 카드 이용 구간과 에노시마 입장권을 구분.']);
+ for(const [category,title,detail] of tasks)q.push(query('INSERT INTO tasks(id,trip_id,title,done,updated_at,updated_by,category,detail) SELECT ?,?,?,0,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM prep_settings WHERE trip_id=?) AND NOT EXISTS(SELECT 1 FROM tasks WHERE trip_id=? AND title=?)',id(),tid,title,t,user.name,category,detail,tid,tid,title));
+ for(const [title,category,visit,url,notes,item] of reservationDrafts(items,trip))q.push(query('INSERT INTO reservations(id,trip_id,item_id,title,category,visit_date,status,url,notes,updated_at,updated_by) SELECT ?,?,?,?,?,?,\'pending\',?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM prep_settings WHERE trip_id=?) AND NOT EXISTS(SELECT 1 FROM reservations WHERE trip_id=? AND title=?)',id(),tid,item||null,title,category,visit,url,notes,t,user.name,tid,tid,title));
+ q.push(query('INSERT OR IGNORE INTO prep_settings VALUES(?,?)',tid,t));await db.batch(q);await touch();return out({ok:true});
+ }
+ if(path[2]==='reservations'){
+ const rid=path[3];let res=rid?await first('SELECT * FROM reservations WHERE id=? AND trip_id=?',rid,tid):null;if(rid&&!res)msg('예약 항목이 없습니다.',404);
+ if(path[4]==='files'){
+ if(!env.BUCKET)msg('사진 저장소에 아직 연결되지 않았습니다.',503);const fid=path[5];
+ if(method==='POST'&&!fid){
+ const files=await all('SELECT id FROM reservation_files WHERE reservation_id=? AND trip_id=?',rid,tid);if(files.length>=6)msg('예약 한 건에는 사진 6장까지 저장할 수 있습니다.');
+ const mime=str(body.mime,40);if(!['image/png','image/jpeg','image/webp'].includes(mime))msg('PNG, JPEG, WebP 이미지만 지원합니다.');
+ const b64=String(body.base64||'');if(b64.length>11200000)msg('사진은 최대 8MB입니다.',413);let bytes;try{bytes=Uint8Array.from(atob(b64),x=>x.charCodeAt(0))}catch{msg('이미지를 읽을 수 없습니다.')}
+ if(!bytes.length||bytes.length>8*1024*1024)msg('사진은 최대 8MB입니다.',413);
+ const signature=mime==='image/png'&&bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71||mime==='image/jpeg'&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255||mime==='image/webp'&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';if(!signature)msg('이미지 형식이 올바르지 않습니다.');
+ const f=id(),key=bookingKey(tid,rid,f),qr=reservationLink(body.qr_url);await env.BUCKET.put(key,bytes,{httpMetadata:{contentType:mime}});try{await run('INSERT INTO reservation_files VALUES(?,?,?,?,?,?,?,?)',f,rid,tid,str(body.filename,180)||'예약 캡처',mime,bytes.length,qr,now())}catch(e){await env.BUCKET.delete(key);throw e}
+ await touch();return out({id:f,qr_url:qr});
+ }
+ const f=await first('SELECT * FROM reservation_files WHERE id=? AND reservation_id=? AND trip_id=?',fid,rid,tid);if(!f)msg('저장된 사진이 없습니다.',404);
+ if(method==='GET'){const obj=await env.BUCKET.get(bookingKey(tid,rid,fid));if(!obj)msg('사진 파일이 없습니다.',404);return new Response(obj.body,{headers:{'Content-Type':f.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',...cors}})}
+ if(method==='DELETE'){await env.BUCKET.delete(bookingKey(tid,rid,fid));await run('DELETE FROM reservation_files WHERE id=? AND trip_id=?',fid,tid);await touch();return out({ok:true})}
+ }
+ if(method==='DELETE'&&rid){const files=await all('SELECT id FROM reservation_files WHERE reservation_id=? AND trip_id=?',rid,tid);if(files.length&&!env.BUCKET)msg('사진 저장소에 연결되지 않았습니다.',503);for(const f of files)await env.BUCKET.delete(bookingKey(tid,rid,f.id));await run('DELETE FROM reservations WHERE id=? AND trip_id=?',rid,tid);await touch();return out({ok:true})}
+ if(method==='PUT'&&rid&&body.status!==undefined&&Object.keys(body).length===1){await run('UPDATE reservations SET status=?,updated_at=?,updated_by=? WHERE id=? AND trip_id=?',validBookingStatus(body.status),now(),user.name,rid,tid);await touch();return out({ok:true})}
+ if(method==='POST'||method==='PUT'&&rid){const item=body.item_id?req(body.item_id,80):null;if(item&&!await first('SELECT id FROM items WHERE id=? AND trip_id=?',item,tid))msg('연결할 일정을 확인하세요.');const args=[item,req(body.title,200),req(body.category,40),body.visit_date?date(body.visit_date):'',validBookingStatus(body.status||'pending'),reservationLink(body.url),str(body.notes,2000),now(),user.name];if(rid){await run('UPDATE reservations SET item_id=?,title=?,category=?,visit_date=?,status=?,url=?,notes=?,updated_at=?,updated_by=? WHERE id=? AND trip_id=?',...args,rid,tid);await touch();return out({id:rid})}else{const r=id();await run('INSERT INTO reservations(id,trip_id,item_id,title,category,visit_date,status,url,notes,updated_at,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)',r,tid,...args);await touch();return out({id:r})}}
+ }
  if(path[2]==='tasks'){
- if(method==='POST'){await run('INSERT INTO tasks VALUES(?,?,?,?,?,?)',id(),tid,req(body.title,300),0,now(),user.name);await touch();return out({ok:true})}
+ if(method==='POST'){await run('INSERT INTO tasks(id,trip_id,title,done,updated_at,updated_by,category,detail) VALUES(?,?,?,?,?,?,?,?)',id(),tid,req(body.title,300),0,now(),user.name,str(body.category,40)||'직접 추가',str(body.detail,500));await touch();return out({ok:true})}
  if(method==='PUT'){await run('UPDATE tasks SET done=?,updated_at=?,updated_by=? WHERE id=? AND trip_id=?',body.done?1:0,now(),user.name,path[3],tid);await touch();return out({ok:true})}
  if(method==='DELETE'){await run('DELETE FROM tasks WHERE id=? AND trip_id=?',path[3],tid);await touch();return out({ok:true})}
  }

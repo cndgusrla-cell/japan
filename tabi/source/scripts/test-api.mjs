@@ -62,6 +62,19 @@ await api(p+'/routes','POST',{from_id:i,to_id:j,mode:'TRANSIT',alt:0,departure:'
 assert.equal((await api(p,'GET',undefined,admin)).routes[0].transit_snapshot,'');
 assert.equal((await api(p,'GET',undefined,admin)).routes[0].google_share_url,'');
 
+// Fresh photo lookup returns attribution, never persists media URI, and enforces access.
+const photoItem=(await api(p+'/items','POST',{...item,title:'사진 테스트',place_id:'ChIJ_Test'},member)).id;
+let photoCalls=0;
+globalThis.fetch=async(url,opts)=>{photoCalls++;assert.equal(opts.headers['X-Goog-Api-Key'],'test-only');if(url.includes('/media?')){assert.ok(url.includes('maxWidthPx=640'));return new Response(JSON.stringify({photoUri:'https://lh3.googleusercontent.com/test-photo'}))}
+ assert.equal(url,'https://places.googleapis.com/v1/places/ChIJ_Test');assert.equal(opts.headers['X-Goog-FieldMask'],'photos');return new Response(JSON.stringify({photos:[{name:'places/ChIJ_Test/photos/Photo_Test',authorAttributions:[{displayName:'Photographer',uri:'https://maps.google.com/example'}]}]}))};
+const pic=await api(p+'/items/'+photoItem+'/photo','GET',undefined,member);assert.equal(pic.ok,true);assert.equal(pic.url,'https://lh3.googleusercontent.com/test-photo');assert.deepEqual(pic.authors,[{name:'Photographer',uri:'https://maps.google.com/example'}]);assert.equal(photoCalls,2);
+await api(p+'/items/'+photoItem+'/photo','GET',undefined,member);assert.equal(photoCalls,4);
+await api('/trips/'+b+'/items/'+photoItem+'/photo','GET',undefined,member,403);
+await api(p+'/items/not-found/photo','GET',undefined,member,404);
+globalThis.fetch=async()=>new Response(JSON.stringify({photos:[]}));
+assert.equal((await api(p+'/items/'+photoItem+'/photo','GET',undefined,member)).reason,'NO_PHOTOS');
+assert.equal((await api(p,'GET',undefined,admin)).items.find(x=>x.id===photoItem).photo,'');
+await api(p+'/items/'+photoItem,'DELETE',undefined,member);
 globalThis.fetch=originalFetch;
 
 await api(p+'/tasks','POST',{title:'여권'},member);

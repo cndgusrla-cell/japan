@@ -97,6 +97,24 @@ function routeSnapshot(v){
 }
 
 const allowedOrigin='https://cndgusrla-cell.github.io';
+// Retrieve fresh Google Places photos only on demand; never persist photo URLs or media.
+async function placePhotoRequest(env,item,index=0){
+ const key=env.GOOGLE_MAPS_KEY;if(!key)return {ok:false,reason:'KEY_MISSING'};
+ const call=async(url,fields,body)=>{const r=await fetch(url,{method:body?'POST':'GET',headers:{'X-Goog-Api-Key':key,...(fields?{'X-Goog-FieldMask':fields}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('HTTP_'+r.status);return r.json()};
+ try{
+ let photos=[];
+ if(item.place_id&&/^[A-Za-z0-9_-]+$/.test(item.place_id)){const p=await call('https://places.googleapis.com/v1/places/'+encodeURIComponent(item.place_id),'photos');photos=p.photos||[]}
+ else if(Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&item.address){
+ const found=await call('https://places.googleapis.com/v1/places:searchText','places.id,places.location,places.photos',{textQuery:item.address,languageCode:'ja',regionCode:'JP',pageSize:3,locationBias:{circle:{center:{latitude:item.lat,longitude:item.lng},radius:500}}});
+ const best=(found.places||[]).filter(p=>p.location&&Math.hypot((p.location.latitude-item.lat)*111000,(p.location.longitude-item.lng)*90000)<1000).sort((a,b)=>Math.hypot(a.location.latitude-item.lat,a.location.longitude-item.lng)-Math.hypot(b.location.latitude-item.lat,b.location.longitude-item.lng))[0];photos=best?.photos||[];
+ }
+ const photo=photos[index];if(!photo)return {ok:false,reason:'NO_PHOTOS'};
+ if(!/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(photo.name||''))return {ok:false,reason:'NO_PHOTOS'};
+ const media=await call('https://places.googleapis.com/v1/'+photo.name+'/media?maxWidthPx=640&skipHttpRedirect=true');
+ if(!/^https:\/\//i.test(media.photoUri||''))return {ok:false,reason:'NO_PHOTOS'};
+ return {ok:true,url:media.photoUri,authors:(photo.authorAttributions||[]).map(a=>({name:str(a.displayName,200),uri:/^https:\/\//i.test(a.uri||'')?a.uri:''})).filter(a=>a.name),provider:'Google Maps',more:photos.length>index+1};
+ }catch(e){return {ok:false,reason:'PHOTO_SERVICE_UNAVAILABLE'}}
+}
 async function api(request,env) {
  const u=new URL(request.url),path=u.pathname.replace(/^\/api/,'').split('/').filter(Boolean),method=request.method;
  const origin=request.headers.get('origin');
@@ -160,6 +178,10 @@ async function api(request,env) {
  if(!path[2]&&method==='PUT'){admin();const a=date(body.start_date),b=date(body.end_date);if(b<a||Date.parse(b)-Date.parse(a)>60*86400000)msg('여행 기간을 확인하세요.');const n=Math.round((Date.parse(b)-Date.parse(a))/86400000)+1;if(await first('SELECT id FROM items WHERE trip_id=? AND day>?',tid,n))msg('기간을 줄이기 전에 범위를 벗어난 일정을 이동하세요.');await run('UPDATE trips SET name=?,city=?,start_date=?,end_date=?,description=?,updated_at=? WHERE id=?',req(body.name,100),req(body.city,100),a,b,str(body.description,1000),now(),tid);return out({ok:true})}
  if(!path[2]&&method==='DELETE'){admin();await run('DELETE FROM trips WHERE id=?',tid);return out({ok:true})}
  if(path[2]==='members'&&method==='PUT'){admin();const uid=req(body.user_id,80);if(body.assigned){if(!await first('SELECT id FROM users WHERE id=?',uid))msg('사용자를 찾을 수 없습니다.');await run('INSERT OR IGNORE INTO members VALUES(?,?)',tid,uid)}else await run('DELETE FROM members WHERE trip_id=? AND user_id=?',tid,uid);await touch();return out({ok:true})}
+ if(path[2]==='items'&&path[3]&&path[4]==='photo'&&method==='GET'){
+ const item=await first('SELECT * FROM items WHERE id=? AND trip_id=?',path[3],tid);if(!item)msg('일정이 없습니다.',404);
+ return out(await placePhotoRequest(env,item,int(u.searchParams.get('index')||0,0,2)));
+ }
  if(path[2]==='items'){
  const iid=path[3];if(method==='DELETE'){const it=await first('SELECT id FROM items WHERE id=? AND trip_id=?',iid,tid);if(!it)msg('일정이 없습니다.',404);await db.batch([query('DELETE FROM routes WHERE trip_id=? AND (from_id=? OR to_id=?)',tid,iid,iid),query('DELETE FROM items WHERE id=? AND trip_id=?',iid,tid)]);await touch();return out({ok:true})}
  if(method==='POST'||method==='PUT'){const day=int(body.day,1,Math.round((Date.parse(trip.end_date)-Date.parse(trip.start_date))/86400000)+1), time=str(body.time,5);if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))msg('시간을 확인하세요.');const lat=coord(body.lat,90),lng=coord(body.lng,180);if((lat===null)!==(lng===null))msg('위도와 경도를 함께 입력하세요.');const vals=[day,time,req(body.title,150),str(body.category,30)||'기타',str(body.notes,3000),str(body.address,300),str(body.place_id,300),lat,lng,photoURL(body.photo),int(body.cost||0,0,100000000),int(body.position||0,-100000,100000),now(),user.name];

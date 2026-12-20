@@ -111,3 +111,5 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  .photo-large{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.photo-loading{animation:none}}
+
+.photo-vicinity{display:block;font-weight:700;font-size:11px;text-align:left;color:var(--ink,#242429);line-height:1.4}

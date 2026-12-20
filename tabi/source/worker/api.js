@@ -102,17 +102,25 @@ async function placePhotoRequest(env,item,index=0){
  const key=env.GOOGLE_MAPS_KEY;if(!key)return {ok:false,reason:'KEY_MISSING'};
  const call=async(url,fields,body)=>{const r=await fetch(url,{method:body?'POST':'GET',headers:{'X-Goog-Api-Key':key,...(fields?{'X-Goog-FieldMask':fields}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('HTTP_'+r.status);return r.json()};
  try{
- let photos=[];
+ let photos=[],nearbyName='';
  if(item.place_id&&/^[A-Za-z0-9_-]+$/.test(item.place_id)){const p=await call('https://places.googleapis.com/v1/places/'+encodeURIComponent(item.place_id),'photos');photos=p.photos||[]}
  else if(Number.isFinite(item.lat)&&Number.isFinite(item.lng)&&item.address){
  const found=await call('https://places.googleapis.com/v1/places:searchText','places.id,places.location,places.photos',{textQuery:item.address,languageCode:'ja',regionCode:'JP',pageSize:3,locationBias:{circle:{center:{latitude:item.lat,longitude:item.lng},radius:500}}});
  const best=(found.places||[]).filter(p=>p.location&&Math.hypot((p.location.latitude-item.lat)*111000,(p.location.longitude-item.lng)*90000)<1000).sort((a,b)=>Math.hypot(a.location.latitude-item.lat,a.location.longitude-item.lng)-Math.hypot(b.location.latitude-item.lat,b.location.longitude-item.lng))[0];photos=best?.photos||[];
  }
+ // Some intersections and neighborhoods have no Place photos. Only use a nearby,
+ // named real place's photo as a clearly labeled vicinity preview.
+ if(!photos.length&&Number.isFinite(item.lat)&&Number.isFinite(item.lng)){
+ const near=await call('https://places.googleapis.com/v1/places:searchNearby','places.displayName,places.location,places.photos',{languageCode:'ko',regionCode:'JP',maxResultCount:12,rankPreference:'DISTANCE',locationRestriction:{circle:{center:{latitude:item.lat,longitude:item.lng},radius:225}}});
+ const dist=p=>Math.hypot((p.location.latitude-item.lat)*111000,(p.location.longitude-item.lng)*90000);
+ const match=(near.places||[]).filter(p=>p.photos?.length&&p.displayName?.text&&p.location&&dist(p)<=245).sort((a,b)=>dist(a)-dist(b))[0];
+ if(match){photos=match.photos;nearbyName=match.displayName.text}
+ }
  const photo=photos[index];if(!photo)return {ok:false,reason:'NO_PHOTOS'};
  if(!/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(photo.name||''))return {ok:false,reason:'NO_PHOTOS'};
  const media=await call('https://places.googleapis.com/v1/'+photo.name+'/media?maxWidthPx=640&skipHttpRedirect=true');
  if(!/^https:\/\//i.test(media.photoUri||''))return {ok:false,reason:'NO_PHOTOS'};
- return {ok:true,url:media.photoUri,authors:(photo.authorAttributions||[]).map(a=>({name:str(a.displayName,200),uri:/^https:\/\//i.test(a.uri||'')?a.uri:''})).filter(a=>a.name),provider:'Google Maps',more:photos.length>index+1};
+ return {ok:true,url:media.photoUri,authors:(photo.authorAttributions||[]).map(a=>({name:str(a.displayName,200),uri:/^https:\/\//i.test(a.uri||'')?a.uri:''})).filter(a=>a.name),provider:'Google Maps',nearbyName,more:photos.length>index+1};
  }catch(e){return {ok:false,reason:'PHOTO_SERVICE_UNAVAILABLE'}}
 }
 async function api(request,env) {

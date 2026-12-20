@@ -90,7 +90,7 @@ function observePhotos(root=$('timeline'),immediate=false){
 }
 function photoCredit(slot,p){
  const c=document.createElement('figcaption');c.className='photo-credit';if(p.provider)c.append(document.createTextNode(p.provider+' · '));const authors=p.authors||[];
- authors.forEach((a,i)=>{if(i)c.append(document.createTextNode(', '));const link=document.createElement(a.uri&&/^https:\/\//i.test(a.uri)?'a':'span');link.textContent=a.name;if(link.tagName==='A'){link.href=a.uri;link.target='_blank';link.rel='noopener'}c.append(link)});if(!authors.length)c.textContent=p.provider||'등록 사진';slot.append(c)
+ authors.forEach((a,i)=>{if(i)c.append(document.createTextNode(', '));const link=document.createElement(a.uri&&/^https:\/\//i.test(a.uri)?'a':'span');link.textContent=a.name;if(link.tagName==='A'){link.href=a.uri;link.target='_blank';link.rel='noopener'}c.append(link)});if(!authors.length)c.textContent=p.provider||'등록 사진';if(p.nearbyName){const label=document.createElement('span');label.className='photo-vicinity';label.textContent='주변 사진 · '+p.nearbyName;c.prepend(label)}slot.append(c)
 }
 function photoFallback(slot,it,retry=false){
  if(!slot.isConnected)return;const frame=slot.querySelector('.photo-frame');frame.setAttribute('aria-busy','false');frame.replaceChildren();const b=document.createElement('button');b.type='button';b.className='photo-empty';

@@ -375,3 +375,15 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  #app>.mobile-nav button.active{background:#285ba4;color:#fff;border-color:#204b88!important;box-shadow:0 2px 0 #163d76}
  #workspace .schedule-top{background:#f8faff}
 }
+
+/* Map list: show all itinerary stops, including those awaiting a real location. */
+.map-stop-list-button{display:inline-flex;align-items:center;min-height:36px;padding:5px 10px;border:1px solid #c7d9f1;border-radius:12px;background:#e7effa;color:#244c83;font-weight:800;text-align:left}
+.map-stop-picker{display:grid;gap:8px}
+.map-stop-option{width:100%;min-height:60px;display:flex;align-items:center;gap:10px;text-align:left}
+.map-stop-option .map-card-index{flex:0 0 auto;min-width:32px;width:auto;min-height:32px;padding:3px 7px}
+.map-stop-option .result-text{flex:1;min-width:0}
+.map-stop-option .result-text strong{overflow-wrap:anywhere}
+.map-stop-action{flex-shrink:0;color:#285ba4;font-weight:750;font-size:.8rem}
+.map-location-missing{color:#526781;font-size:.85rem;line-height:1.45;padding:8px 10px;background:#eef3fa;border-radius:12px}
+.map-same-stops{min-height:38px!important;font-size:.8rem!important}
+@media(max-width:700px){.map-place .map-same-stops{min-height:40px!important}.map-stop-list-button{min-height:40px}}

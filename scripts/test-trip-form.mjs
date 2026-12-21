@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const app=readFileSync('web/app.js','utf8');
+const source=app.slice(app.indexOf('function tripForm('),app.indexOf('\n',app.indexOf('function tripForm(')));
+let html='',callback;
+const context={today:()=> '2027-01-26',CITIES:{'후쿠오카':{}},esc:v=>String(v),modal:(_,v)=>html=v,bindForm:(_,fn)=>callback=fn,$:()=>({})};
+const f=vm.runInNewContext(source+'\ntripForm',context);
+f();
+assert.match(html,/name="name"/);assert.match(html,/name="start_date"/);assert.match(html,/여행 만들기/);assert.doesNotMatch(html,/duration_minutes|reservation_status/);assert.equal(typeof callback,'function');
+f({id:'test',name:'기존 여행',city:'후쿠오카',start_date:'2027-01-26',end_date:'2027-01-29',description:'일정'});
+assert.match(html,/기존 여행/);assert.match(html,/여행 정보 저장/);
+assert.doesNotMatch(app,/minlength="6"/);
+console.log('PASS: new trip modal and editing open; 4-character frontend minimum');

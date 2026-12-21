@@ -10,6 +10,7 @@ const same = (a,b) => {if(a.length!==b.length)return false;let x=0;for(let i=0;i
 const msg = (m,status=400) => {throw Object.assign(new Error(m),{status})};
 const str = (x,max=200) => String(x??'').trim().slice(0,max);
 const req = (x,max=200) => {let v=str(x,max);if(!v)msg('필수 항목을 입력하세요.');return v};
+const newPassword = x => {const p=req(x,200);if(p.length<4)msg('비밀번호는 4자리 이상으로 설정하세요.');return p};
 const date = x => {if(!/^\d{4}-\d{2}-\d{2}$/.test(x)||!Number.isFinite(Date.parse(x)))msg('올바른 날짜를 입력하세요.');return x};
 const int=(v,min,max)=>{let x=Number(v);if(!Number.isInteger(x)||x<min||x>max)msg('수치의 범위를 확인하세요.');return x};
 const photoURL=x=>{let v=str(x,2000);if(v&&!/^https:\/\//i.test(v))msg('사진 URL은 HTTPS 주소만 가능합니다.');return v};
@@ -195,13 +196,13 @@ async function api(request,env) {
  if(path[0]==='logout'&&method==='POST'){await run('DELETE FROM sessions WHERE token_hash=?',await hash(token));return out({ok:true})}
  if(path[0]==='password'&&method==='POST'){
  const curr=await first('SELECT * FROM users WHERE id=?',user.id); if(!same(await pwHash(req(body.old,200),curr.salt),curr.hash))msg('현재 비밀번호가 올바르지 않습니다.');
- const p=req(body.password,200);if(p.length<4)msg('새 비밀번호는 4자리 이상으로 설정하세요.');
+ const p=newPassword(body.password);
  const salt=id();await db.batch([query('UPDATE users SET salt=?,hash=? WHERE id=?',salt,await pwHash(p,salt),user.id),query('DELETE FROM sessions WHERE user_id=? AND token_hash<>?',user.id,await hash(token))]);return out({ok:true});
  }
  if(path[0]==='users'){
  admin();if(method==='GET')return out({users:await all('SELECT id,name,role,created_at FROM users ORDER BY name'),members:await all('SELECT * FROM members')});
- if(method==='POST'){const name=req(body.name,80),password=req(body.password,200);if(password.length<4)msg('비밀번호는 4자리 이상으로 설정하세요.');if(await first('SELECT id FROM users WHERE name=?',name))msg('이미 등록된 이름입니다.');let uid=id(),salt=id();await run('INSERT INTO users(id,name,salt,hash) VALUES(?,?,?,?)',uid,name,salt,await pwHash(password,salt));return out({id:uid})}
- if(method==='PUT'){const uid=path[1],p=req(body.password,200);if(p.length<4)msg('비밀번호는 4자리 이상이어야 합니다.');if(uid===user.id)msg('내 비밀번호 변경을 이용하세요.');const salt=id();await db.batch([query('UPDATE users SET salt=?,hash=? WHERE id=? AND role<>?',salt,await pwHash(p,salt),uid,'admin'),query('DELETE FROM sessions WHERE user_id=?',uid)]);return out({ok:true})}
+ if(method==='POST'){const name=req(body.name,80),password=newPassword(body.password);if(await first('SELECT id FROM users WHERE name=?',name))msg('이미 등록된 이름입니다.');let uid=id(),salt=id();await run('INSERT INTO users(id,name,salt,hash) VALUES(?,?,?,?)',uid,name,salt,await pwHash(password,salt));return out({id:uid})}
+ if(method==='PUT'){const uid=path[1],p=newPassword(body.password);if(uid===user.id)msg('내 비밀번호 변경을 이용하세요.');const salt=id();await db.batch([query('UPDATE users SET salt=?,hash=? WHERE id=? AND role<>?',salt,await pwHash(p,salt),uid,'admin'),query('DELETE FROM sessions WHERE user_id=?',uid)]);return out({ok:true})}
  if(method==='DELETE'){if(path[1]===user.id)msg('관리자는 삭제할 수 없습니다.');await run('DELETE FROM users WHERE id=? AND role<>?',path[1],'admin');return out({ok:true})}
  }
  if(path[0]!=='trips')msg('존재하지 않는 기능입니다.',404);
